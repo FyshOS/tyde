@@ -7,8 +7,8 @@ PREFIX ?= /usr$(LOCAL)
 
 build:
 	go build ./cmd/tyde_runner
-	go build ./cmd/tyde_ctl
-	go build -tags migrated_fynedo ./cmd/tyde
+	go build -tags x11 ./cmd/tyde_ctl
+	go build -tags x11,migrated_fynedo ./cmd/tyde
 
 install:
 	install -Dm00755 tyde_runner $(DESTDIR)$(PREFIX)/bin/tyde_runner
@@ -29,7 +29,7 @@ uninstall:
 
 embed:
 	Xephyr :5 -screen 1280x720 &
-	DISPLAY=:5 go run -tags migrated_fynedo ./cmd/tyde
+	DISPLAY=:5 go run -tags x11,migrated_fynedo ./cmd/tyde
 
 # === FyshOS packaging =========================================================
 DEB_VERSION     ?=
@@ -38,7 +38,7 @@ DEB_SECTION     ?= x11
 DEB_DESCRIPTION ?= FyshOS desktop environment
 DEB_HOMEPAGE    ?= https://fyshos.com
 DEB_SUDO        ?= -sudo
-DEB_BUILD_DEPS  ?= libgl1-mesa-dev xorg-dev libpam0g-dev libwayland-dev \
+DEB_BUILD_DEPS  ?= libgl1-mesa-dev xorg-dev libpam0g-dev \
                    libxkbcommon-dev libglib2.0-dev libgbm-dev
 
 repo:
