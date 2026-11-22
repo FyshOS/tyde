@@ -3,9 +3,54 @@
 This file lists the main changes with each version of the Tyde (previously FyneDesk) project.
 More detailed release notes can be found on the [releases page](https://github.com/FyshOS/tyde/releases).
 
-## 0.5 - Ongoing
+## 0.5 - 22 November 2026
 
-Renamed to Tyde!
+**Renamed to Tyde!**
+
+### Added
+
+* Built-in compositor written with Fyne, replacing the external `compton` dependency
+* Window shadows, rounded corners, blurred overlay backgrounds and 3D desktop transitions
+* Change window opacity with <meta> + mouse scroll
+* Desktop "zoom out" overview to see all windows across desktops
+* Pinned windows which stay in place when moving between desktops
+* Variable numbers of virtual desktops, with optional names
+* Animated welcome screen with network setup
+* "Fathom" AI assistant with tabbed chats, local AI support and tools provided by modules
+* `tyde_ctl` remote control tool for launching, desktop and window commands, and restart
+* Desktop Files module showing Home, Trash and Settings on the desktop
+* Launcher additions: unit conversion, large type, QR codes, web search fallback and more maths operators
+* Emoji picker module
+* On-screen keyboard module for tablet usage
+* Flames, Christmas, eSheep and Sloth modules for a bit of fun
+* Account management in settings, including fingerprint enrolment
+* Update manager in settings
+* Date, time and timezone settings
+* Optionally remember passwords during authentication
+* Support launching app actions as well as the main app
+* Discover snap apps
+* Scrolling, shortcuts and proper left/right click handling in the system tray
+
+### Changed
+
+* Remember window desktops and the selected desktop across a restart
+* Settings redesigned with a "home screen" layout, and appearance changes apply immediately
+* Show the desktop number or name when switching desktop
+* New beach themed default wallpaper
+* Removed the bottom aligned, expanding bar layout and icon zoom options
+* Updated to Fyne 2.8 and its new threading model
+
+### Fixed
+
+* Large performance improvements in window dragging, animation and repainting
+* Apps are sorted within their categories
+* Timezone changes are now picked up whilst running
+* Long-running sessions could crash when X resource IDs ran out
+* Full-screen windows are recognised per monitor, and mirrored screens handled correctly
+* GTK windows could be wrongly positioned at 0,0
+* Windows were stretched or squashed during resize
+* More robust wireless network lookup, including IPv6 and OpenBSD support
+* Icon cache was not cleared when switching themes
 
 
 ## 0.4 - 2 March 2024
