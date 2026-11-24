@@ -29,8 +29,8 @@ github.com/FyshOS/fyqr v0.0.0-20260624214941-a4d5d5c1e9e1 h1:Yl7L3Q2g3XlEmlzsS4J
 github.com/FyshOS/fyqr v0.0.0-20260624214941-a4d5d5c1e9e1/go.mod h1:hFyul2zT1VOgINBEBeRVkXeoCBWo5dWU4poPihDniVU=
 github.com/FyshOS/networks v0.0.0-20261002162256-6ee1ef27dcda h1:nTB8R9Vmj2wq/XhR1X9GHHN73tj9FCi1Y085oh8ThAI=
 github.com/FyshOS/networks v0.0.0-20261002162256-6ee1ef27dcda/go.mod h1:a5o3EtKWjdaabhT3lu/XHggXUIyigkiiF/A71uK7Ik8=
-github.com/FyshOS/saver v0.1.2-0.20261031172139-e6b4caeaa188 h1:aKwCcDQ6352fyxvZMU6kJzzJHxMj9wCCY8pGtR/E4W0=
-github.com/FyshOS/saver v0.1.2-0.20261031172139-e6b4caeaa188/go.mod h1:KQYjQdsB9DJx04mXu2WLxKNFmzo/eQ2SywlF5shEp5E=
+github.com/FyshOS/saver v0.1.2 h1:4n5KsVkFGi1neH8CkMRHnWP05hyX3Gat+OP92LYmfUU=
+github.com/FyshOS/saver v0.1.2/go.mod h1:KQYjQdsB9DJx04mXu2WLxKNFmzo/eQ2SywlF5shEp5E=
 github.com/FyshOS/screens v0.0.0-20260731162110-c150f5b008bd h1:Ds29TB0UB4rR95EWvgtX451iwYJwZDNR+PNrtt7gov4=
 github.com/FyshOS/screens v0.0.0-20260731162110-c150f5b008bd/go.mod h1:WUjD+Oi5pGOusfSqrFrk/woIrqr+bMOZUGK0lc5mbRQ=
 github.com/Knetic/govaluate v3.0.0+incompatible h1:7o6+MAPhYTCF0+fdvoz1xDedhRb4f6s9Tn1Tt7/WTEg=
