@@ -1,7 +1,7 @@
 codeberg.org/sdassow/unyts v0.5.1 h1:7mgAqMsgrpsFNXKXFZOzXDlCb3hAW4q0mYyOIN31lLk=
 codeberg.org/sdassow/unyts v0.5.1/go.mod h1:G7IVCrmY/57ojDjMqkmIlRpyLvLF5FrQEbaJv5RzS2k=
-fyne.io/fyne/v2 v2.8.3-0.20261027183136-9fee2527d039 h1:28qPEnoH8QCfP9efHQQIxlR+WyKmAjNzgjAaUHycTs4=
-fyne.io/fyne/v2 v2.8.3-0.20261027183136-9fee2527d039/go.mod h1:eXHJ/D9Y58UcDw7SkguadCRI64M4flXyjoMn827Q5SI=
+fyne.io/fyne/v2 v2.8.4-0.20261201213626-da3b739741cb h1:vctYGsTpsI5qxsF9j/jGR0Vjqh4vnqxAXRKwI7ukGBI=
+fyne.io/fyne/v2 v2.8.4-0.20261201213626-da3b739741cb/go.mod h1:fWj+SeSmBIJmkNvW3GZDqBVE6ezFEPgkS79bQx7Mk0w=
 fyne.io/systray v1.12.3-0.20260810170012-af4e8e793ec4 h1:149/+Wa5EsLLXfyj2pdTmvnQf2VIlgCIwSjcCTHYhIo=
 fyne.io/systray v1.12.3-0.20260810170012-af4e8e793ec4/go.mod h1:RVwqP9nYMo7h5zViCBHri2FgjXF7H2cub7MAq4NSoLs=
 github.com/ActiveState/termtest/conpty v0.5.0 h1:JLUe6YDs4Jw4xNPCU+8VwTpniYOGeKzQg4SM2YHQNA8=
@@ -21,8 +21,8 @@ github.com/FyshOS/backgrounds v0.1.1-0.20260808235716-a384bdf00565 h1:/XvRl5IwSO
 github.com/FyshOS/backgrounds v0.1.1-0.20260808235716-a384bdf00565/go.mod h1:kKw27b5wnA9VRNamXgHT7RrAQa3niyX4DKO18aR7yII=
 github.com/FyshOS/dryvers v0.0.0-20260822220245-fe9aeb6f880e h1:IWJnpWxDvmIfRntbMtWLyE/lyypssNZtGc4mVOr3jaM=
 github.com/FyshOS/dryvers v0.0.0-20260822220245-fe9aeb6f880e/go.mod h1:mBhkO+pDidzkggexaxk+49sfbWql9sePaNNUeQtspmw=
-github.com/FyshOS/fancyfs v0.0.1 h1:kgvm7VvwOMLkYTqSflplp62SlMVWQ2uAoHw9CXwXHYg=
-github.com/FyshOS/fancyfs v0.0.1/go.mod h1:S5SHVz/5R72iCXOxCqdcyTPSlg3JxNd0gaHyGBSrY8A=
+github.com/FyshOS/fancyfs v0.0.2 h1:gcReFTmp4pkL0aI0TiG16zZJPXnLMhSljkwMGyZtX4I=
+github.com/FyshOS/fancyfs v0.0.2/go.mod h1:TnLbl8wwCAwBk+TEvIvJ/Xl90vjhyA4abwzvyreVkjI=
 github.com/FyshOS/fyles v0.1.0 h1:ezJIxIEcQtoyN8c52vadLZRr1m8ZUIusz8yBfjed/pk=
 github.com/FyshOS/fyles v0.1.0/go.mod h1:YgozzG7CgidZTeohsrb6ayuLP803tRfmPNZ7cUXwdHI=
 github.com/FyshOS/fyqr v0.0.0-20260624214941-a4d5d5c1e9e1 h1:Yl7L3Q2g3XlEmlzsS4JCZ3/9NundvXtVLHnXiRmzzsY=
@@ -49,8 +49,8 @@ github.com/dlclark/regexp2 v1.10.0 h1:+/GIL799phkJqYW+3YbOd8LCcbHzT0Pbo8zl70MHsq
 github.com/dlclark/regexp2 v1.10.0/go.mod h1:DHkYz0B9wPfa6wondMfaivmHpzrQ3v9q8cnmRbL6yW8=
 github.com/fsnotify/fsnotify v1.9.0 h1:2Ml+OJNzbYCTzsxtv8vKSFD9PbJjmhYF14k/jKC7S9k=
 github.com/fsnotify/fsnotify v1.9.0/go.mod h1:8jBTzvmWwFyi3Pb8djgCCO5IBqzKJ/Jwo8TRcHyHii0=
-github.com/fyne-io/gl-js v0.2.1-0.20260315212741-029c47fd27e8 h1:0kdPD/GEntpWmZEK5Zu/xE6Tr37jYCVDf9QP8lA/QK8=
-github.com/fyne-io/gl-js v0.2.1-0.20260315212741-029c47fd27e8/go.mod h1:ZcepK8vmOYLu96JoxbCKJy2ybr+g1pTnaBDdl7c3ajI=
+github.com/fyne-io/gl-js v0.2.1-0.20261121122654-840fe93a293a h1:uruotqSpCeKY0Ylfx0cci56t3dvpEB0hdvJqBL6HW2Y=
+github.com/fyne-io/gl-js v0.2.1-0.20261121122654-840fe93a293a/go.mod h1:ZcepK8vmOYLu96JoxbCKJy2ybr+g1pTnaBDdl7c3ajI=
 github.com/fyne-io/glfw-js v0.4.0 h1:I9hREBeFyI10cNIqbMKYb1PRidyPDgwob8o2la9SfQo=
 github.com/fyne-io/glfw-js v0.4.0/go.mod h1:SDchsFZh4n7nVuBoiowOhOgIBdz+qUQVeC1w9fe2yVU=
 github.com/fyne-io/image v0.1.1 h1:WH0z4H7qfvNUw5l4p3bC1q70sa5+YWVt6HCj7y4VNyA=

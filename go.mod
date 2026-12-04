@@ -4,13 +4,13 @@ go 1.24.4
 
 require (
 	codeberg.org/sdassow/unyts v0.5.1
-	fyne.io/fyne/v2 v2.8.3-0.20261027183136-9fee2527d039
+	fyne.io/fyne/v2 v2.8.4-0.20261201213626-da3b739741cb
 	github.com/BurntSushi/toml v1.6.0 // indirect
 	github.com/BurntSushi/xgb v0.0.0-20210121224620-deaf085860bc
 	github.com/BurntSushi/xgbutil v0.0.0-20190907113008-ad855c713046
 	github.com/FyshOS/appie v0.1.1-0.20261024110852-0e2eb921fbec
 	github.com/FyshOS/backgrounds v0.1.1-0.20260808235716-a384bdf00565
-	github.com/FyshOS/fancyfs v0.0.1 // indirect
+	github.com/FyshOS/fancyfs v0.0.2 // indirect
 	github.com/FyshOS/fyles v0.1.0
 	github.com/FyshOS/saver v0.1.2
 	github.com/Knetic/govaluate v3.0.0+incompatible
@@ -55,7 +55,7 @@ require (
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc // indirect
 	github.com/dlclark/regexp2 v1.10.0 // indirect
 	github.com/fsnotify/fsnotify v1.9.0 // indirect
-	github.com/fyne-io/gl-js v0.2.1-0.20260315212741-029c47fd27e8 // indirect
+	github.com/fyne-io/gl-js v0.2.1-0.20261121122654-840fe93a293a // indirect
 	github.com/fyne-io/glfw-js v0.4.0 // indirect
 	github.com/go-gl/gl v0.0.0-20260331235117-4566fea9a276 // indirect
 	github.com/go-gl/glfw/v3.4/glfw v0.1.0-pre.2 // indirect

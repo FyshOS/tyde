@@ -52,6 +52,9 @@ type updatesPanel struct {
 	// delivers its callbacks there and every install transition goes via doOnMain.
 	items      []Update
 	installing bool
+
+	// installErr is the failure from the last install attempt, held here to compare later.
+	installErr error
 }
 
 func (p *updatesPanel) build() fyne.CanvasObject {
@@ -128,6 +131,9 @@ func (p *updatesPanel) refresh() {
 		p.check.Disable()
 		p.install.Disable()
 		return
+	case p.installErr != nil:
+		p.status.SetText("Update failed")
+		p.detail.SetText(p.installErr.Error())
 	case err != nil:
 		p.status.SetText("Could not check for updates")
 		// Show the package manager's own words: "no mirrors configured" and
@@ -159,6 +165,10 @@ func (p *updatesPanel) refresh() {
 }
 
 func (p *updatesPanel) runCheck() {
+	// A manual check dismisses the last install's failure and its log.
+	p.installErr = nil
+	p.showList()
+
 	go p.checker.Check() // Check notifies listeners, which drives refresh
 }
 
@@ -166,6 +176,19 @@ func (p *updatesPanel) runCheck() {
 // manager's output into the panel so a long upgrade visibly progresses.
 func (p *updatesPanel) runInstall() {
 	if p.installing {
+		return
+	}
+	p.installErr = nil
+
+	// Look for pkexec before switching the view over: without it nothing can
+	// run, and the bare "executable file not found" from exec says nothing
+	// about what the user should do.
+	pkexec, err := lookPath("pkexec")
+	if err != nil {
+		p.installErr = errors.New("pkexec is not installed, so updates cannot be applied. " +
+			"Install the pkexec (or polkit) package and try again")
+		p.showList()
+		p.refresh()
 		return
 	}
 	p.installing = true
@@ -181,17 +204,20 @@ func (p *updatesPanel) runInstall() {
 
 	args := p.checker.Backend().UpgradeArgs()
 	go func() {
-		err := p.stream(append([]string{"pkexec"}, args...))
+		err := p.stream(append([]string{pkexec}, args...))
 
 		doOnMain(func() {
 			p.installing = false
 			p.progress.Hide()
 
 			if err != nil {
-				p.status.SetText("Update failed")
-				p.detail.SetText(err.Error())
-				p.check.Enable()
-				p.install.Enable()
+				p.installErr = err
+				// Keep the log up when it has something to say; an empty one
+				// only hides the list of what is still pending.
+				if p.logText.Text == "" {
+					p.showList()
+				}
+				p.refresh()
 				return
 			}
 
@@ -199,8 +225,7 @@ func (p *updatesPanel) runInstall() {
 			p.detail.SetText("Some updates only take effect after restarting.")
 			p.check.Enable()
 			p.install.Disable()
-			p.logScroll.Hide()
-			p.list.Show()
+			p.showList()
 		})
 
 		// Re-check regardless of outcome: a partial failure leaves a different
@@ -209,6 +234,15 @@ func (p *updatesPanel) runInstall() {
 		p.checker.Check()
 	}()
 }
+
+// showList puts the pending list back in place of the install log.
+func (p *updatesPanel) showList() {
+	p.logScroll.Hide()
+	p.list.Show()
+}
+
+// lookPath is a variable so tests can simulate a missing pkexec.
+var lookPath = exec.LookPath
 
 // stream runs argv, appending its combined output to the log as it arrives.
 func (p *updatesPanel) stream(argv []string) error {
