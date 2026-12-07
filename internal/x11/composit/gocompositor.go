@@ -45,7 +45,6 @@ type client struct {
 	skipped      bool // desktop root window or other skipped windows
 	fullscreened bool // unredirected for fullscreen bypass
 	visualMoving bool // position being managed by VisualMoveCallback (drag/animation)
-	pending      bool // true = a refresh was requested, awaiting render
 	priority     bool // newly mapped: capture and paint ahead of the bulk re-capture
 
 	// repaintTimer is set while the window has been resized but not captured
@@ -62,17 +61,16 @@ type client struct {
 	// dirty is the part of the pixmap drawn to since it was last captured.
 	dirty image.Rectangle
 
-	// Double-buffered capture: the compositor writes to bufs[writeIdx] and
-	// toggles writeIdx on each successful push so that the buffer being
-	// displayed by the renderer is never mutated. Only what was drawn to is
-	// captured, so a buffer misses what was captured into the others since it
-	// was written: stale is the part of each that latest, the frame last
-	// pushed, has newer pixels for.
-	bufs     [2]*image.RGBA
-	stale    [2]image.Rectangle
-	writeIdx int
-	latest   *image.RGBA
-	frame    uint64 // the number of the frame last pushed
+	// Buffered capture: the compositor writes to whichever of bufs the
+	// renderer holds no frame in - it can hold two, the one it is showing and
+	// the one pushed for it to show next - so that a frame it may read is
+	// never mutated. Only what was drawn to is captured, so a buffer misses
+	// what was captured into the others since it was written: stale is the
+	// part of each that latest, the frame last pushed, has newer pixels for.
+	bufs   [3]*image.RGBA
+	stale  [3]image.Rectangle
+	latest *image.RGBA
+	frame  uint64 // the number of the frame last pushed
 }
 
 // wholeWindow is the dirty region of a window that is to be captured in full.
@@ -879,9 +877,12 @@ func captureClient(conn *xgb.Conn, ws *widgets, c *client, above []*client, refr
 		return false
 	}
 
-	winID, isFullScreen, pending := checkPending(c, ws)
+	winID := uint32(c.win)
+	isFullScreen := isFullscreenClient(c)
+	screens := ws.screensForClient(c)
+	writeIdx := freeBuffer(c, screens, winID, isFullScreen)
 
-	img, dirty, ok := captureFrame(conn, c, pending)
+	img, dirty, ok := captureFrame(conn, c, writeIdx)
 	if !ok {
 		return false
 	}
@@ -891,10 +892,9 @@ func captureClient(conn *xgb.Conn, ws *widgets, c *client, above []*client, refr
 	for i := range c.stale {
 		c.stale[i] = c.stale[i].Union(dirty)
 	}
-	if !pending {
-		c.bufs[c.writeIdx] = img
-		c.stale[c.writeIdx] = image.Rectangle{}
-		c.writeIdx = 1 - c.writeIdx
+	if writeIdx >= 0 {
+		c.bufs[writeIdx] = img
+		c.stale[writeIdx] = image.Rectangle{}
 	}
 	c.latest = img
 	c.frame++
@@ -904,7 +904,7 @@ func captureClient(conn *xgb.Conn, ws *widgets, c *client, above []*client, refr
 
 	// Push the frame to all screen widgets for this window.
 	// The renderer will swap it into Img.Image on its next Refresh.
-	for _, sw := range ws.screensForClient(c) {
+	for _, sw := range screens {
 		target := sw.normal
 		if isFullScreen {
 			target = sw.overlay
@@ -913,8 +913,31 @@ func captureClient(conn *xgb.Conn, ws *widgets, c *client, above []*client, refr
 			refreshed[target] = true
 		}
 	}
-	c.pending = true
 	return true
+}
+
+// freeBuffer returns the index of a capture buffer of c that can be written
+// to, as the renderer holds no frame in it on any of the screens c is on, or -1
+// if they are all held. That takes a window spread over screens that are each
+// showing a different frame of it.
+func freeBuffer(c *client, screens []*screenWidgets, winID uint32, isFullScreen bool) int {
+	for i, buf := range c.bufs {
+		held := false
+		for _, sw := range screens {
+			target := sw.normal
+			if isFullScreen {
+				target = sw.overlay
+			}
+			if wi := target.GetWindow(winID); buf != nil && wi != nil && wi.Holds(buf) {
+				held = true
+				break
+			}
+		}
+		if !held {
+			return i
+		}
+	}
+	return -1
 }
 
 // clientCapturable reports whether c is damaged, mapped and at least partly
@@ -951,17 +974,17 @@ func ensureNamedPixmap(conn *xgb.Conn, c *client) bool {
 
 // captureFrame reads c's current content into an image, capturing only the
 // damaged region on top of the last frame when possible. It returns the image,
-// the region of it that changed and whether the capture succeeded.
-func captureFrame(conn *xgb.Conn, c *client, pending bool) (*image.RGBA, image.Rectangle, bool) {
+// the region of it that changed and whether the capture succeeded. The image
+// is the buffer of c at writeIdx where that can hold it, or a new one.
+func captureFrame(conn *xgb.Conn, c *client, writeIdx int) (*image.RGBA, image.Rectangle, bool) {
 	totalW := c.geom.Width + c.geom.BorderWidth*2
 	totalH := c.geom.Height + c.geom.BorderWidth*2
 	isARGB := c.opaqueType == argb
 
-	// When a refresh is pending the renderer may read the previous
-	// write buffer, so use a fresh allocation to avoid a race.
-	buf, stale := c.bufs[c.writeIdx], c.stale[c.writeIdx]
-	if pending {
-		buf = nil
+	var buf *image.RGBA
+	var stale image.Rectangle
+	if writeIdx >= 0 {
+		buf, stale = c.bufs[writeIdx], c.stale[writeIdx]
 	}
 
 	bounds := image.Rect(0, 0, int(totalW), int(totalH))
@@ -977,7 +1000,9 @@ func captureFrame(conn *xgb.Conn, c *client, pending bool) (*image.RGBA, image.R
 	if img == nil || img.Rect != bounds {
 		img, stale = image.NewRGBA(bounds), bounds
 	}
-	copyRegion(img, c.latest, stale)
+	for _, r := range subtract(stale, dirty) { // dirty is about to be captured
+		copyRegion(img, c.latest, r)
+	}
 	if !captureRegion(conn, xproto.Drawable(c.pixmap), dirty, isARGB, img) {
 		return nil, image.Rectangle{}, false
 	}
@@ -1143,30 +1168,6 @@ func snapshotWindows(conn *xgb.Conn, screen *tyde.Screen, offsetY int) image.Ima
 			img, image.Point{}, draw.Over)
 	}
 	return out
-}
-
-func checkPending(c *client, ws *widgets) (uint32, bool, bool) {
-	winID := uint32(c.win)
-	isFS := isFullscreenClient(c)
-	pending := c.pending
-	if pending {
-		// Check if the renderer has consumed the previous frame.
-		pending = false
-		for _, sw := range ws.screensForClient(c) {
-			var target *ui.CompositorWidget
-			if isFS {
-				target = sw.overlay
-			} else {
-				target = sw.normal
-			}
-			if wi := target.GetWindow(winID); wi != nil && wi.Pending() {
-				pending = true
-				break
-			}
-		}
-		c.pending = pending
-	}
-	return winID, isFS, pending
 }
 
 // refreshTranslucency updates the translucency and shadow of all visible

@@ -153,19 +153,17 @@ func TestWindowImagePush(t *testing.T) {
 	wi := &WindowImage{}
 	_, _, ok := wi.take()
 	assert.False(t, ok)
-	assert.False(t, wi.Pending())
 
 	bounds := image.Rect(0, 0, 100, 80)
 	first := image.NewRGBA(bounds)
 	assert.True(t, wi.Push(first, bounds, 1))
-	assert.True(t, wi.Pending())
+	assert.True(t, wi.Holds(first))
 	assert.Equal(t, first, wi.Latest())
 
 	img, dirty, ok := wi.take()
 	assert.True(t, ok)
 	assert.Same(t, first, img)
 	assert.Equal(t, bounds, dirty)
-	assert.False(t, wi.Pending())
 
 	// Frames that the renderer does not get to are folded into the next.
 	second, third := image.NewRGBA(bounds), image.NewRGBA(bounds)
@@ -177,6 +175,11 @@ func TestWindowImagePush(t *testing.T) {
 	assert.Equal(t, image.Rect(10, 10, 60, 30), dirty)
 	_, _, ok = wi.take()
 	assert.False(t, ok)
+
+	// Only the frame being shown is still the renderer's to read.
+	assert.True(t, wi.Holds(third))
+	assert.False(t, wi.Holds(first))
+	assert.False(t, wi.Holds(second))
 
 	// A frame that follows one this window image was not given may differ anywhere.
 	assert.True(t, wi.Push(second, image.Rect(10, 10, 20, 20), 5))

@@ -4,6 +4,7 @@
 package composit
 
 import (
+	"encoding/binary"
 	"image"
 	"image/color"
 	"math"
@@ -36,17 +37,21 @@ func capturePixmap(conn *xgb.Conn, drawable xproto.Drawable, width, height uint1
 // region of img, converting them as capturePixmap does. The rest of img is
 // left as it was. It returns false if the pixels could not be read.
 func captureRegion(conn *xgb.Conn, drawable xproto.Drawable, r image.Rectangle, argb bool, img *image.RGBA) bool {
-	reply, err := xproto.GetImage(conn, xproto.ImageFormatZPixmap, drawable,
-		int16(r.Min.X), int16(r.Min.Y), uint16(r.Dx()), uint16(r.Dy()), math.MaxUint32).Reply()
-	if err != nil || reply == nil {
-		return false
+	data := shmCapture(conn, drawable, r)
+	if data == nil {
+		reply, err := xproto.GetImage(conn, xproto.ImageFormatZPixmap, drawable,
+			int16(r.Min.X), int16(r.Min.Y), uint16(r.Dx()), uint16(r.Dy()), math.MaxUint32).Reply()
+		if err != nil || reply == nil {
+			return false
+		}
+		data = reply.Data
 	}
 
 	// X11 ZPixmap format: 4 bytes per pixel in BGRx or BGRA order
-	if len(reply.Data) < r.Dx()*r.Dy()*4 {
+	if len(data) < r.Dx()*r.Dy()*4 {
 		return false
 	}
-	convertZPixmapRegion(img, r, reply.Data, argb)
+	convertZPixmapRegion(img, r, data, argb)
 	return true
 }
 
@@ -69,6 +74,31 @@ func copyRegion(dst, src *image.RGBA, r image.Rectangle) {
 		off := dst.PixOffset(r.Min.X, y)
 		copy(dst.Pix[off:off+row], src.Pix[off:off+row])
 	}
+}
+
+// subtract returns the parts of a that are outside b, as up to four rectangles
+// that do not overlap.
+func subtract(a, b image.Rectangle) []image.Rectangle {
+	if a.Empty() {
+		return nil
+	}
+	b = b.Intersect(a)
+	if b.Empty() {
+		return []image.Rectangle{a}
+	}
+
+	var parts []image.Rectangle
+	for _, r := range []image.Rectangle{
+		image.Rect(a.Min.X, a.Min.Y, a.Max.X, b.Min.Y), // above
+		image.Rect(a.Min.X, b.Max.Y, a.Max.X, a.Max.Y), // below
+		image.Rect(a.Min.X, b.Min.Y, b.Min.X, b.Max.Y), // left
+		image.Rect(b.Max.X, b.Min.Y, a.Max.X, b.Max.Y), // right
+	} {
+		if !r.Empty() {
+			parts = append(parts, r)
+		}
+	}
+	return parts
 }
 
 // damagedRegion returns where in the pixmap of a window with the given border
@@ -109,10 +139,16 @@ func convertZPixmap(dst, src []byte, argb bool) {
 		}
 		return
 	}
-	for i := 0; i < n; i += 4 {
-		d := dst[i : i+4 : i+4]
-		s := src[i : i+4 : i+4]
-		d[0], d[1], d[2], d[3] = s[2], s[1], s[0], 0xff
+	// Two pixels at a time: as little-endian words the red and blue bytes
+	// trade places and the alpha bytes are set.
+	const alpha, green, red, blue = 0xff000000_ff000000, 0x0000ff00_0000ff00, 0x00ff0000_00ff0000, 0x000000ff_000000ff
+	i := 0
+	for ; i+8 <= n; i += 8 {
+		v := binary.LittleEndian.Uint64(src[i:])
+		binary.LittleEndian.PutUint64(dst[i:], alpha|v&green|v&blue<<16|v&red>>16)
+	}
+	if i < n {
+		dst[i], dst[i+1], dst[i+2], dst[i+3] = src[i+2], src[i+1], src[i], 0xff
 	}
 }
 

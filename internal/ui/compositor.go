@@ -34,6 +34,7 @@ type WindowImage struct {
 
 	mu      sync.Mutex
 	back    image.Image     // latest frame from compositor
+	front   image.Image     // the frame the renderer last took to show
 	frame   uint64          // the number of that frame
 	dirty   image.Rectangle // where back differs from the frame last rendered
 	pending bool            // true = refresh requested, not yet rendered
@@ -60,13 +61,14 @@ func (wi *WindowImage) Push(img image.Image, dirty image.Rectangle, frame uint64
 	return refresh
 }
 
-// Pending returns whether a pushed frame is still waiting to be rendered. The
-// renderer may read the image of that frame, or the one before, at any time.
-func (wi *WindowImage) Pending() bool {
+// Holds returns whether img is a frame that the renderer may still read: the
+// one it is showing, or the one pushed for it to show next. The pixels of any
+// other frame handed over before are free to be reused.
+func (wi *WindowImage) Holds(img image.Image) bool {
 	wi.mu.Lock()
 	defer wi.mu.Unlock()
 
-	return wi.pending
+	return img == wi.back || img == wi.front
 }
 
 // Latest returns the frame most recently pushed, or nil if there is none.
@@ -89,6 +91,7 @@ func (wi *WindowImage) take() (image.Image, image.Rectangle, bool) {
 	dirty := wi.dirty
 	wi.dirty = image.Rectangle{}
 	wi.pending = false
+	wi.front = wi.back
 	return wi.back, dirty, true
 }
 

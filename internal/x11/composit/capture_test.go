@@ -184,3 +184,19 @@ func TestDamagedRegion(t *testing.T) {
 	assert.Equal(t, image.Rect(10, 20, 40, 60), damagedRegion(area, 0))
 	assert.Equal(t, image.Rect(12, 22, 42, 62), damagedRegion(area, 2))
 }
+
+func TestSubtract(t *testing.T) {
+	a := image.Rect(0, 0, 10, 10)
+	assert.Empty(t, subtract(a, a))
+	assert.Empty(t, subtract(image.Rectangle{}, a))
+	assert.Equal(t, []image.Rectangle{a}, subtract(a, image.Rect(20, 20, 30, 30)))
+
+	// A hole in the middle leaves a band above and below and a strip either side.
+	assert.Equal(t, []image.Rectangle{
+		image.Rect(0, 0, 10, 3), image.Rect(0, 7, 10, 10), image.Rect(0, 3, 2, 7), image.Rect(8, 3, 10, 7),
+	}, subtract(a, image.Rect(2, 3, 8, 7)))
+
+	// What reaches past an edge leaves nothing on that side.
+	assert.Equal(t, []image.Rectangle{image.Rect(0, 0, 10, 4), image.Rect(0, 4, 5, 10)},
+		subtract(a, image.Rect(5, 4, 15, 15)))
+}
