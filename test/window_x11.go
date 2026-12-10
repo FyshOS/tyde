@@ -1,7 +1,7 @@
 package test
 
 import (
-	"image"
+	image2 "fyne.io/fyne/v2/canvas/image"
 
 	"github.com/BurntSushi/xgb/xproto"
 )
@@ -14,7 +14,7 @@ func (w *Window) ChildID() xproto.Window {
 }
 
 // Decorate paints the window frame over a capture of its frame window
-func (w *Window) Decorate(*image.RGBA) {
+func (w *Window) Decorate(*image2.BGRA) {
 	// no-op
 }
 

@@ -18,6 +18,8 @@ import (
 	"sync"
 	"time"
 
+	image2 "fyne.io/fyne/v2/canvas/image"
+
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/theme"
 	"github.com/FyshOS/saver"
@@ -67,9 +69,9 @@ type client struct {
 	// never mutated. Only what was drawn to is captured, so a buffer misses
 	// what was captured into the others since it was written: stale is the
 	// part of each that latest, the frame last pushed, has newer pixels for.
-	bufs   [3]*image.RGBA
+	bufs   [3]*image2.BGRA
 	stale  [3]image.Rectangle
-	latest *image.RGBA
+	latest *image2.BGRA
 	frame  uint64 // the number of the frame last pushed
 }
 
@@ -899,7 +901,7 @@ func captureClient(conn *xgb.Conn, ws *widgets, c *client, above []*client, refr
 	c.latest = img
 	c.frame++
 
-	decorateFrame(ws, c, img)
+	radius := decorateFrame(c, img)
 	translucency := computeTranslucency(conn, c)
 
 	// Push the frame to all screen widgets for this window.
@@ -909,7 +911,7 @@ func captureClient(conn *xgb.Conn, ws *widgets, c *client, above []*client, refr
 		if isFullScreen {
 			target = sw.overlay
 		}
-		if pushFrame(target, sw, c, winID, img, dirty, translucency) {
+		if pushFrame(target, sw, c, winID, img, dirty, translucency, radius) {
 			refreshed[target] = true
 		}
 	}
@@ -976,12 +978,12 @@ func ensureNamedPixmap(conn *xgb.Conn, c *client) bool {
 // damaged region on top of the last frame when possible. It returns the image,
 // the region of it that changed and whether the capture succeeded. The image
 // is the buffer of c at writeIdx where that can hold it, or a new one.
-func captureFrame(conn *xgb.Conn, c *client, writeIdx int) (*image.RGBA, image.Rectangle, bool) {
+func captureFrame(conn *xgb.Conn, c *client, writeIdx int) (*image2.BGRA, image.Rectangle, bool) {
 	totalW := c.geom.Width + c.geom.BorderWidth*2
 	totalH := c.geom.Height + c.geom.BorderWidth*2
 	isARGB := c.opaqueType == argb
 
-	var buf *image.RGBA
+	var buf *image2.BGRA
 	var stale image.Rectangle
 	if writeIdx >= 0 {
 		buf, stale = c.bufs[writeIdx], c.stale[writeIdx]
@@ -989,7 +991,7 @@ func captureFrame(conn *xgb.Conn, c *client, writeIdx int) (*image.RGBA, image.R
 
 	bounds := image.Rect(0, 0, int(totalW), int(totalH))
 	dirty := c.dirty.Intersect(bounds)
-	if c.latest == nil || c.latest.Rect != bounds || dirty == bounds {
+	if c.latest == nil || c.latest.Rect != bounds || c.latest.Opaque == isARGB || dirty == bounds {
 		img := capturePixmap(conn, xproto.Drawable(c.pixmap), totalW, totalH, isARGB, buf)
 		return img, bounds, img != nil
 	}
@@ -998,39 +1000,36 @@ func captureFrame(conn *xgb.Conn, c *client, writeIdx int) (*image.RGBA, image.R
 	// with it and capture only what was drawn to since.
 	img := buf
 	if img == nil || img.Rect != bounds {
-		img, stale = image.NewRGBA(bounds), bounds
+		img, stale = newBGRA(bounds), bounds
 	}
+	img.Opaque = !isARGB
 	for _, r := range subtract(stale, dirty) { // dirty is about to be captured
 		copyRegion(img, c.latest, r)
 	}
-	if !captureRegion(conn, xproto.Drawable(c.pixmap), dirty, isARGB, img) {
+	if !captureRegion(conn, xproto.Drawable(c.pixmap), dirty, img) {
 		return nil, image.Rectangle{}, false
 	}
 	return img, dirty, true
 }
 
-// decorateFrame lets the WM paint its frame over img and rounds the corners
-// of windows that are not filling the screen.
-func decorateFrame(ws *widgets, c *client, img *image.RGBA) {
+// decorateFrame lets the WM paint its frame over img and returns the radius
+// that the corners of the window are to be drawn with: those of windows that
+// are not filling the screen are rounded.
+func decorateFrame(c *client, img *image2.BGRA) float32 {
 	w := wmWindow(c)
 	if xw, ok := w.(x11.XWin); ok {
 		xw.Decorate(img) // the WM paints the frame over its own border pixels
 	}
 	if w != nil && (w.Fullscreened() || w.Maximized()) {
-		return
+		return 0
 	}
-	radius := theme.Size(theme.SizeNameInnerWindowRadius)
-	scale := float32(1)
-	if len(ws.screens) > 0 {
-		scale = ws.screens[0].screen.CanvasScale()
-	}
-	roundCorners(img, int(radius*scale))
+	return theme.Size(theme.SizeNameInnerWindowRadius)
 }
 
 // pushFrame hands img to the window item for c in target, returning whether
 // target needs a refresh as a result.
 func pushFrame(target *ui.CompositorWidget, sw *screenWidgets, c *client, winID uint32,
-	img *image.RGBA, dirty image.Rectangle, translucency float64,
+	img *image2.BGRA, dirty image.Rectangle, translucency float64, radius float32,
 ) bool {
 	wi := target.GetWindow(winID)
 	if wi == nil {
@@ -1043,6 +1042,7 @@ func pushFrame(target *ui.CompositorWidget, sw *screenWidgets, c *client, winID 
 		wi.Y = c.geom.Y - int16(sw.screen.Y)
 	}
 	wi.Img.Translucency = translucency
+	wi.Img.CornerRadius = radius // an opaque capture has no alpha to cut them out with
 
 	// Only request a refresh when none is pending — the pending
 	// refresh takes the frame at render time so it always gets the
@@ -1151,13 +1151,14 @@ func snapshotWindows(conn *xgb.Conn, screen *tyde.Screen, offsetY int) image.Ima
 
 		totalW := c.geom.Width + c.geom.BorderWidth*2
 		totalH := c.geom.Height + c.geom.BorderWidth*2
-		img := capturePixmap(conn, xproto.Drawable(c.pixmap), totalW, totalH, c.opaqueType == argb, nil)
-		if img == nil {
+		capture := capturePixmap(conn, xproto.Drawable(c.pixmap), totalW, totalH, c.opaqueType == argb, nil)
+		if capture == nil {
 			continue
 		}
 		if xw, ok := w.(x11.XWin); ok {
-			xw.Decorate(img)
+			xw.Decorate(capture)
 		}
+		img := toRGBA(capture)
 		if w == nil || (!w.Fullscreened() && !w.Maximized()) {
 			roundCorners(img, int(theme.Size(theme.SizeNameInnerWindowRadius)*scale))
 		}

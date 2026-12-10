@@ -4,8 +4,7 @@
 package win
 
 import (
-	"image"
-
+	image2 "fyne.io/fyne/v2/canvas/image"
 	"github.com/BurntSushi/xgb/xproto"
 	"github.com/BurntSushi/xgbutil/ewmh"
 	"github.com/BurntSushi/xgbutil/icccm"
@@ -182,7 +181,7 @@ func (c *client) SetDesktop(id int) {
 }
 
 // Decorate paints this window's frame over a capture of its frame window.
-func (c *client) Decorate(img *image.RGBA) {
+func (c *client) Decorate(img *image2.BGRA) {
 	if c.frame == nil || c.full || !c.Properties().Decorated() {
 		return
 	}

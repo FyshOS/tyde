@@ -13,6 +13,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	image2 "fyne.io/fyne/v2/canvas/image"
+
 	"github.com/BurntSushi/xgb"
 	"github.com/BurntSushi/xgb/shape"
 	"github.com/BurntSushi/xgb/xproto"
@@ -75,7 +77,7 @@ type frame struct {
 	// plain border colour. Guarded by decorMu as decorate runs on the
 	// compositor goroutine.
 	decorMu     sync.Mutex
-	strip, grip *image.RGBA
+	strip, grip *image2.BGRA
 	stripRight  int
 	bg          color.RGBA
 	decorSerial uint32
@@ -377,13 +379,11 @@ func (f *frame) renderDecoration() {
 	f.canvas.Resize(fyne.NewSize(drawWidth, wmTheme.TitleHeight+gripSize))
 	img := f.canvas.Capture()
 
-	strip := image.NewRGBA(image.Rect(0, 0, img.Bounds().Dx(), int(x11.TitleHeight(f.client))))
-	draw.Draw(strip, strip.Bounds(), img, image.Point{}, draw.Src)
-	gripPix := int(gripSize * scale)
-	grip := image.NewRGBA(image.Rect(0, 0, gripPix, gripPix))
-	draw.Draw(grip, grip.Bounds(), img, img.Bounds().Max.Sub(image.Pt(gripPix, gripPix)), draw.Src)
 	r, g, bl, _ := f.canvas.Content().(*container.ThemeOverride).Theme.Color(theme.ColorNameBackground, fyne.CurrentApp().Settings().ThemeVariant()).RGBA()
 	bg := color.RGBA{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(bl >> 8), A: 0xff}
+	strip := overColor(img, image.Rect(0, 0, img.Bounds().Dx(), int(x11.TitleHeight(f.client))), bg)
+	gripPix := int(gripSize * scale)
+	grip := overColor(img, image.Rectangle{Min: img.Bounds().Max.Sub(image.Pt(gripPix, gripPix)), Max: img.Bounds().Max}, bg)
 
 	f.decorMu.Lock()
 	f.strip, f.grip, f.stripRight, f.bg = strip, grip, int(right), bg
@@ -412,7 +412,7 @@ func (f *frame) notifyDecorated() {
 // decorate paints the frame over a capture of the frame window: the title
 // strip along the top, plain borders down the sides and bottom and the resize
 // grip where they meet. Safe to call from any goroutine.
-func (f *frame) decorate(img *image.RGBA) {
+func (f *frame) decorate(img *image2.BGRA) {
 	f.decorMu.Lock()
 	defer f.decorMu.Unlock()
 	if f.strip == nil {
@@ -422,22 +422,64 @@ func (f *frame) decorate(img *image.RGBA) {
 	w, h := img.Bounds().Dx(), img.Bounds().Dy()
 	border := int(x11.BorderWidth(f.client))
 	title := int(x11.TitleHeight(f.client))
-	bg := image.NewUniform(f.bg)
-	draw.Draw(img, image.Rect(0, 0, w, title), bg, image.Point{}, draw.Src)
-	draw.Draw(img, image.Rect(0, title, border, h), bg, image.Point{}, draw.Src)
-	draw.Draw(img, image.Rect(w-border, title, w, h), bg, image.Point{}, draw.Src)
-	draw.Draw(img, image.Rect(0, h-border, w, h), bg, image.Point{}, draw.Src)
+	fill(img, image.Rect(0, 0, w, title), f.bg)
+	fill(img, image.Rect(0, title, border, h), f.bg)
+	fill(img, image.Rect(w-border, title, w, h), f.bg)
+	fill(img, image.Rect(0, h-border, w, h), f.bg)
 
 	stripW := f.strip.Bounds().Dx()
 	left := min(w-f.stripRight, stripW-f.stripRight)
-	draw.Draw(img, image.Rect(0, 0, left, title), f.strip, image.Point{}, draw.Src)
-	draw.Draw(img, image.Rect(w-f.stripRight, 0, w, title), f.strip, image.Pt(stripW-f.stripRight, 0), draw.Src)
+	blit(img, image.Rect(0, 0, left, title), f.strip, image.Point{})
+	blit(img, image.Rect(w-f.stripRight, 0, w, title), f.strip, image.Pt(stripW-f.stripRight, 0))
 
 	gripRect := image.Rectangle{Max: image.Pt(w, h)}
 	gripRect.Min = gripRect.Max.Sub(f.grip.Bounds().Size())
 	for _, band := range []image.Rectangle{image.Rect(0, h-border, w, h), image.Rect(w-border, title, w, h)} {
 		r := gripRect.Intersect(band)
-		draw.Draw(img, r, f.grip, r.Min.Sub(gripRect.Min), draw.Src)
+		blit(img, r, f.grip, r.Min.Sub(gripRect.Min))
+	}
+}
+
+// overColor returns the part r of img laid over the colour bg, as opaque
+// pixels in the order that captures of a window have. Its origin is that of r.
+func overColor(img image.Image, r image.Rectangle, bg color.RGBA) *image2.BGRA {
+	rgba := image.NewRGBA(image.Rectangle{Max: r.Size()})
+	draw.Draw(rgba, rgba.Rect, image.NewUniform(bg), image.Point{}, draw.Src)
+	draw.Draw(rgba, rgba.Rect, img, r.Min, draw.Over)
+	for i := 0; i < len(rgba.Pix); i += 4 {
+		rgba.Pix[i], rgba.Pix[i+2] = rgba.Pix[i+2], rgba.Pix[i]
+	}
+	return &image2.BGRA{Pix: rgba.Pix, Stride: rgba.Stride, Rect: rgba.Rect, Opaque: true}
+}
+
+// fill sets the pixels of dst that are in r to the colour c.
+func fill(dst *image2.BGRA, r image.Rectangle, c color.RGBA) {
+	r = r.Intersect(dst.Rect)
+	if r.Empty() {
+		return
+	}
+	rows := dst.Pix[(r.Min.Y-dst.Rect.Min.Y)*dst.Stride+(r.Min.X-dst.Rect.Min.X)*4:]
+	first := rows[:r.Dx()*4]
+	for i := 0; i < len(first); i += 4 {
+		first[i], first[i+1], first[i+2], first[i+3] = c.B, c.G, c.R, c.A
+	}
+	for y := 1; y < r.Dy(); y++ {
+		copy(rows[y*dst.Stride:], first)
+	}
+}
+
+// blit copies pixels of src, from the point sp of it on, to those of dst that
+// are in r. Both hold their pixels in the same order.
+func blit(dst *image2.BGRA, r image.Rectangle, src *image2.BGRA, sp image.Point) {
+	orig := r.Min
+	r = r.Intersect(dst.Rect).Intersect(src.Rect.Add(orig.Sub(sp)))
+	if r.Empty() {
+		return
+	}
+	sp = sp.Add(r.Min.Sub(orig))
+	for y := 0; y < r.Dy(); y++ {
+		to := dst.Pix[(r.Min.Y+y-dst.Rect.Min.Y)*dst.Stride+(r.Min.X-dst.Rect.Min.X)*4:][:r.Dx()*4]
+		copy(to, src.Pix[(sp.Y+y-src.Rect.Min.Y)*src.Stride+(sp.X-src.Rect.Min.X)*4:])
 	}
 }
 

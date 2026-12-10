@@ -8,6 +8,8 @@ import (
 	"image/color"
 	"testing"
 
+	image2 "fyne.io/fyne/v2/canvas/image"
+
 	"fyshos.com/tyde"
 	"github.com/BurntSushi/xgb/xproto"
 	"github.com/stretchr/testify/assert"
@@ -52,26 +54,14 @@ func TestHidden(t *testing.T) {
 	assert.False(t, hidden(app, []*client{grab}, ws), "an input-only window is invisible")
 }
 
-// convertNaive is a straightforward, independent reference implementation of
-// the BGRA->premultiplied-RGBA conversion, used as a correctness oracle and as
-// a benchmark baseline for the optimized convertZPixmap.
-func convertNaive(pix, data []byte, argb bool) {
-	n := len(pix)
-	if len(data) < n {
-		n = len(data)
-	}
+// swapNaive is a straightforward, independent reference implementation of
+// swapRedBlue, used as a correctness oracle and as a benchmark baseline.
+func swapNaive(pix, data []byte, opaque bool) {
+	n := min(len(pix), len(data))
 	n -= n % 4
 	for i := 0; i < n; i += 4 {
-		if argb {
-			a := uint32(data[i+3])
-			pix[i] = uint8((uint32(data[i+2])*a + 127) / 255)
-			pix[i+1] = uint8((uint32(data[i+1])*a + 127) / 255)
-			pix[i+2] = uint8((uint32(data[i])*a + 127) / 255)
-			pix[i+3] = data[i+3]
-		} else {
-			pix[i] = data[i+2]
-			pix[i+1] = data[i+1]
-			pix[i+2] = data[i]
+		pix[i], pix[i+1], pix[i+2], pix[i+3] = data[i+2], data[i+1], data[i], data[i+3]
+		if opaque {
 			pix[i+3] = 0xff
 		}
 	}
@@ -85,28 +75,23 @@ func sampleZPixmap(w, h int) []byte {
 	return data
 }
 
-func TestConvertZPixmapMatchesNaive(t *testing.T) {
-	for _, argb := range []bool{true, false} {
-		src := sampleZPixmap(64, 48)
+func TestSwapRedBlueMatchesNaive(t *testing.T) {
+	for _, opaque := range []bool{true, false} {
+		src := sampleZPixmap(63, 1) // an odd pixel is left over from the pairs
 		want := make([]byte, len(src))
 		got := make([]byte, len(src))
 
-		convertNaive(want, src, argb)
-		convertZPixmap(got, src, argb)
-
-		for i := range want {
-			if got[i] != want[i] {
-				t.Fatalf("argb=%v: byte %d = %d, want %d", argb, i, got[i], want[i])
-			}
-		}
+		swapNaive(want, src, opaque)
+		swapRedBlue(got, src, opaque)
+		assert.Equal(t, want, got, "opaque=%v", opaque)
 	}
 }
 
-func TestConvertZPixmapShortBuffers(t *testing.T) {
+func TestSwapRedBlueShortBuffers(t *testing.T) {
 	// dst smaller than src: only dst-many whole pixels are converted, no panic.
 	src := sampleZPixmap(10, 1)
 	dst := make([]byte, 5*4)
-	convertZPixmap(dst, src, false)
+	swapRedBlue(dst, src, true)
 	for i := 0; i < len(dst); i += 4 {
 		if dst[i] != src[i+2] || dst[i+3] != 0xff {
 			t.Fatalf("pixel %d not converted correctly", i/4)
@@ -114,69 +99,85 @@ func TestConvertZPixmapShortBuffers(t *testing.T) {
 	}
 
 	// Non-pixel-multiple tail is ignored rather than read out of range.
-	convertZPixmap(make([]byte, 7), sampleZPixmap(2, 1), true) // must not panic
+	swapRedBlue(make([]byte, 7), sampleZPixmap(2, 1), false) // must not panic
 }
 
-func benchConvert(b *testing.B, fn func(dst, src []byte, argb bool)) {
+func benchSwap(b *testing.B, fn func(dst, src []byte, opaque bool)) {
 	const w, h = 1920, 1080 // a typical maximised Chrome window
 	src := sampleZPixmap(w, h)
 	dst := make([]byte, len(src))
 	b.SetBytes(int64(len(src)))
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		fn(dst, src, false) // opaque path — the common case (e.g. Chrome)
+		fn(dst, src, true)
 	}
 }
 
-func BenchmarkConvertNaive(b *testing.B)   { benchConvert(b, convertNaive) }
-func BenchmarkConvertZPixmap(b *testing.B) { benchConvert(b, convertZPixmap) }
+func BenchmarkSwapNaive(b *testing.B)   { benchSwap(b, swapNaive) }
+func BenchmarkSwapRedBlue(b *testing.B) { benchSwap(b, swapRedBlue) }
 
-func TestConvertZPixmapRegion(t *testing.T) {
-	img := image.NewRGBA(image.Rect(0, 0, 6, 5))
-	before := color.RGBA{R: 1, G: 2, B: 3, A: 4}
-	for i := 0; i < len(img.Pix); i += 4 {
-		img.SetRGBA(i/4%6, i/4/6, before)
+// testCapture returns a capture with the bounds r and every byte set to fill.
+func testCapture(r image.Rectangle, fill byte) *image2.BGRA {
+	img := newBGRA(r)
+	for i := range img.Pix {
+		img.Pix[i] = fill
 	}
+	return img
+}
 
+func TestStoreZPixmapRegion(t *testing.T) {
 	r := image.Rect(2, 1, 5, 3)
 	src := sampleZPixmap(r.Dx(), r.Dy())
-	want := make([]byte, len(src))
-	convertNaive(want, src, false)
-	convertZPixmapRegion(img, r, src, false)
 
-	for y := 0; y < 5; y++ {
-		for x := 0; x < 6; x++ {
-			if !image.Pt(x, y).In(r) {
-				assert.Equal(t, before, img.RGBAAt(x, y), "pixel %d,%d outside the region", x, y)
-				continue
+	for _, opaque := range []bool{true, false} {
+		img := testCapture(image.Rect(0, 0, 6, 5), 9)
+		img.Opaque = opaque
+		storeZPixmapRegion(img, r, src)
+
+		for y := 0; y < 5; y++ {
+			for x := 0; x < 6; x++ {
+				got := img.Pix[pixOffset(img, x, y):][:4]
+				if !image.Pt(x, y).In(r) {
+					assert.Equal(t, []byte{9, 9, 9, 9}, got, "pixel %d,%d outside the region", x, y)
+					continue
+				}
+				i := ((y-r.Min.Y)*r.Dx() + x - r.Min.X) * 4
+				assert.Equal(t, src[i:i+4], got, "opaque=%v pixel %d,%d", opaque, x, y)
 			}
-			i := ((y-r.Min.Y)*r.Dx() + x - r.Min.X) * 4
-			assert.Equal(t, color.RGBA{R: want[i], G: want[i+1], B: want[i+2], A: want[i+3]}, img.RGBAAt(x, y),
-				"pixel %d,%d", x, y)
 		}
 	}
 }
 
 func TestCopyRegion(t *testing.T) {
-	src := image.NewRGBA(image.Rect(0, 0, 6, 5))
+	src := newBGRA(image.Rect(0, 0, 6, 5))
 	for i := range src.Pix {
 		src.Pix[i] = byte(i)
 	}
-	dst := image.NewRGBA(src.Rect)
+	dst := newBGRA(src.Rect)
 
 	r := image.Rect(1, 2, 4, 5)
 	copyRegion(dst, src, r)
 	for y := 0; y < 5; y++ {
 		for x := 0; x < 6; x++ {
-			want := color.RGBA{}
+			off := pixOffset(src, x, y)
+			want := []byte{0, 0, 0, 0}
 			if image.Pt(x, y).In(r) {
-				want = src.RGBAAt(x, y)
+				want = src.Pix[off : off+4]
 			}
-			assert.Equal(t, want, dst.RGBAAt(x, y), "pixel %d,%d", x, y)
+			assert.Equal(t, want, dst.Pix[off:off+4], "pixel %d,%d", x, y)
 		}
 	}
 
 	copyRegion(dst, src, image.Rectangle{}) // nothing to copy, must not panic
+}
+
+func TestToRGBA(t *testing.T) {
+	img := newBGRA(image.Rect(0, 0, 3, 2))
+	copy(img.Pix[pixOffset(img, 2, 1):], []byte{0x10, 0x20, 0x30, 0x80})
+
+	assert.Equal(t, color.RGBA{R: 0x30, G: 0x20, B: 0x10, A: 0x80}, toRGBA(img).RGBAAt(2, 1))
+	img.Opaque = true
+	assert.Equal(t, color.RGBA{R: 0x30, G: 0x20, B: 0x10, A: 0xff}, toRGBA(img).RGBAAt(2, 1))
 }
 
 func TestDamagedRegion(t *testing.T) {

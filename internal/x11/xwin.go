@@ -4,8 +4,7 @@
 package x11
 
 import (
-	"image"
-
+	image2 "fyne.io/fyne/v2/canvas/image"
 	"github.com/BurntSushi/xgb/xproto"
 
 	"fyshos.com/tyde"
@@ -29,7 +28,7 @@ type XWin interface {
 
 	// Decorate paints the window's frame decoration over a capture of its
 	// frame window. Safe to call from any goroutine.
-	Decorate(*image.RGBA)
+	Decorate(*image2.BGRA)
 	MarkDestroyed()
 	Reframe()
 	Refresh()
