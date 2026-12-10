@@ -24,7 +24,14 @@ var networkMeta = tyde.ModuleMetadata{
 	NewInstance: NewNetwork,
 }
 
-const networkNameEthernet = "Ethernet"
+const (
+	networkNameEthernet = "Ethernet"
+	networkNameWifi     = "Wi-Fi"
+)
+
+// airportPath is where macOS up to 26 shipped the airport utility. It is gone
+// from macOS 27 and later, where networksetup is used instead.
+const airportPath = "/System/Library/PrivateFrameworks/Apple80211.framework/Resources/airport"
 
 type network struct {
 	name *widget.Label
@@ -60,15 +67,56 @@ func (n *network) wirelessName() (string, error) {
 			return "", errors.New("no network connected")
 		}
 	} else {
-		out, err := exec.Command("bash", []string{"-c", "/System/Library/PrivateFrameworks/Apple80211.framework/Resources/airport -I  | awk -F' SSID: '  '/ SSID: / {print $2}'"}...).Output()
+		return wifiNetwork()
+	}
+	return strings.TrimSpace(net), nil
+}
+
+// wifiNetwork reports the name of the current Wi-Fi network on macOS.
+//
+// macOS 26 and earlier read it from the airport utility. That utility is gone
+// in macOS 27, where networksetup has to be asked instead - but it reports a
+// missing association, not an error, so "" with no error means "no Wi-Fi".
+func wifiNetwork() (string, error) {
+	dev := airportDevice()
+	if dev == "" { // no Wi-Fi hardware, as on CI runners and Mac minis
+		return "", nil
+	}
+
+	if airport, _ := exec.LookPath(airportPath); airport != "" {
+		out, err := exec.Command(airport, "-I").Output()
 		if err != nil {
 			log.Println("Error getting network info from airport utility", err)
 			return "", err
 		}
 
-		net = string(out)
+		return parseAirportNetwork(string(out)), nil
 	}
-	return strings.TrimSpace(net), nil
+
+	out, err := exec.Command("networksetup", "-getairportnetwork", dev).Output()
+	if err != nil {
+		log.Println("Error getting network info from networksetup", err)
+		return "", err
+	}
+
+	return parseAirportNetwork(string(out)), nil
+}
+
+// parseAirportNetwork reads the network name out of airport -I output, which
+// has a " SSID: name" line, or networksetup -getairportnetwork output, which is
+// a "Current Wi-Fi Network: name" line or a notice that nothing is associated.
+func parseAirportNetwork(out string) string {
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimSpace(line)
+		if name, ok := strings.CutPrefix(line, "SSID:"); ok {
+			return strings.TrimSpace(name)
+		}
+		if name, ok := strings.CutPrefix(line, "Current Wi-Fi Network:"); ok {
+			return strings.TrimSpace(name)
+		}
+	}
+
+	return ""
 }
 
 // airportDevice returns the macOS device name of the Wi-Fi hardware port,
@@ -183,11 +231,51 @@ func (n *network) networkName() string {
 		return name
 	}
 
+	// macOS 27 withholds the network name unless the process may use location
+	// services, so a wireless link has to be reported without it. Falling
+	// through here labelled Wi-Fi as "Ethernet".
+	if wifiConnected() {
+		return networkNameWifi
+	}
+
 	ether, _ := n.isEthernetConnected()
 	if ether {
 		return networkNameEthernet
 	}
 	return ""
+}
+
+// wifiConnected reports whether the macOS Wi-Fi port has an active link, which
+// stays readable when the network name itself is withheld.
+func wifiConnected() bool {
+	if _, err := exec.LookPath("networksetup"); err != nil { // not macOS
+		return false
+	}
+
+	dev := airportDevice()
+	if dev == "" { // no Wi-Fi hardware, as on CI runners and Mac minis
+		return false
+	}
+
+	out, err := exec.Command("ifconfig", dev).Output()
+	if err != nil {
+		log.Println("Error running ifconfig tool", err)
+		return false
+	}
+
+	return parseInterfaceUp(string(out))
+}
+
+// parseInterfaceUp reads the link state out of a single "ifconfig <device>"
+// listing, which carries a "status: active" line when the interface is up.
+func parseInterfaceUp(out string) bool {
+	for _, line := range strings.Split(out, "\n") {
+		if strings.TrimSpace(line) == "status: active" {
+			return true
+		}
+	}
+
+	return false
 }
 
 func (n *network) tick() {
