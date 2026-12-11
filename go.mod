@@ -10,8 +10,8 @@ require (
 	github.com/BurntSushi/xgbutil v0.0.0-20190907113008-ad855c713046
 	github.com/FyshOS/appie v0.1.1-0.20261024110852-0e2eb921fbec
 	github.com/FyshOS/backgrounds v0.1.1-0.20260808235716-a384bdf00565
-	github.com/FyshOS/fancyfs v0.0.2 // indirect
-	github.com/FyshOS/fyles v0.1.0
+	github.com/FyshOS/fancyfs v0.0.3-0.20261211215309-5f188a682ffa // indirect
+	github.com/FyshOS/fyles v0.2.1-0.20261211215711-0cb06ac4be74
 	github.com/FyshOS/saver v0.1.2
 	github.com/Knetic/govaluate v3.0.0+incompatible
 	github.com/disintegration/imaging v1.6.2

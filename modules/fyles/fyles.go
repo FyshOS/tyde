@@ -27,12 +27,22 @@ var fylesMeta = tyde.ModuleMetadata{
 
 type fyles struct {
 	icons *lib.Panel
+
+	panels    []*lib.Panel // every panel handed out, one per screen background
+	stopWatch func()       // ends following the desktop directory
 }
 
 func (f *fyles) Destroy() {
+	if f.stopWatch != nil {
+		f.stopWatch()
+	}
 }
 
 func (f *fyles) ScreenAreaWidget() fyne.CanvasObject {
+	if f.stopWatch == nil {
+		f.stopWatch = lib.WatchDir(desktopDir(), f.desktopChanged)
+	}
+
 	holder := container.NewPadded()
 	win := tyde.Instance().Root()
 	go func() {
@@ -51,6 +61,7 @@ func (f *fyles) ScreenAreaWidget() fyne.CanvasObject {
 				icons.SetListing(list)
 			}
 
+			f.panels = append(f.panels, icons)
 			holder.Objects = []fyne.CanvasObject{icons}
 			holder.Refresh()
 		})
@@ -75,12 +86,32 @@ func (f *fyles) Metadata() tyde.ModuleMetadata {
 	return fylesMeta
 }
 
+// desktopChanged lists the desktop again after its directory changed.
+// It is called on the watcher's goroutine, keeping the read off the UI thread.
+func (f *fyles) desktopChanged() {
+	list := desktopListing()
+	if list == nil {
+		return
+	}
+
+	fyne.Do(func() {
+		for _, icons := range f.panels {
+			icons.SetListing(list)
+		}
+	})
+}
+
+func desktopDir() string {
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, "Desktop")
+}
+
 // desktopListing reads the desktop directory and returns the items to show,
 // the shortcuts we always offer first. Call this from a goroutine as it can be slow.
 // Returns nil if the directory could not be read.
 func desktopListing() []fyne.URI {
 	home, _ := os.UserHomeDir()
-	u := storage.NewFileURI(filepath.Join(home, "Desktop"))
+	u := storage.NewFileURI(desktopDir())
 	homeDir := newCustomURI("file://"+home, "Home", theme.FolderIcon())
 	settings := newCustomURI("settings://", "Settings", theme.SettingsIcon())
 	trash := newCustomURI("file://"+filepath.Join(home, ".local", "share", "Trash", "files"), "Trash", theme.DeleteIcon())

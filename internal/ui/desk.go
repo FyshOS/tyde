@@ -730,6 +730,16 @@ func (l *desktop) updateBackgrounds(path string) {
 	}
 }
 
+// updateWallpapers replaces the wallpaper of every screen, leaving the screen
+// area module overlays in place.
+func (l *desktop) updateWallpapers() {
+	for _, sw := range l.screenWindows {
+		if sw.bg != nil {
+			sw.bg.updateWallpaper()
+		}
+	}
+}
+
 func (l *desktop) createPrimaryContent(sw *screenWindow) fyne.CanvasObject {
 	l.bar = newBar(l)
 	l.widgets = newWidgetPanel(l)
@@ -1136,7 +1146,7 @@ func (l *desktop) addSettingsChangeListener() {
 	l.Settings().AddChangeListener(l.fireSettingsChangeListener)
 
 	l.app.Settings().AddListener(func(_ fyne.Settings) {
-		l.updateBackgrounds(l.Settings().Background())
+		l.updateWallpapers() // the modules are unchanged, their overlays re-theme themselves
 	})
 }
 

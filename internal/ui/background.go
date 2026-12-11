@@ -59,6 +59,15 @@ func (b *background) updateBackground(_ string) {
 	}
 }
 
+// updateWallpaper replaces just the wallpaper, keeping the screen area module
+// overlays that are showing.
+func (b *background) updateWallpaper() {
+	if b.wallpaper != nil {
+		b.wallpaper.Objects[0] = loadWallpaper()
+		b.wallpaper.Refresh()
+	}
+}
+
 func loadWallpaper() fyne.CanvasObject {
 	path := ""
 	fill := ""
