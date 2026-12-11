@@ -935,8 +935,15 @@ func (x *x11WM) frameExisting() {
 			fyne.LogError("Get Window Attributes Error", err)
 			continue
 		}
-		if attrs.MapState == xproto.MapStateUnmapped || attrs.OverrideRedirect {
+		if attrs.OverrideRedirect {
 			continue
+		}
+		if attrs.MapState == xproto.MapStateUnmapped {
+			// Check for iconified windows from previous session
+			state, err := icccm.WmStateGet(x.x, child)
+			if err != nil || state.State != icccm.StateIconic {
+				continue
+			}
 		}
 		x.setupWindow(child)
 	}
@@ -1051,6 +1058,12 @@ func (x *x11WM) setupWindow(win xproto.Window) {
 		x11.WindowExtendedHintsAdd(x.x, win, "_NET_WM_STATE_SKIP_PAGER")
 	}
 	x.AddWindow(c) // synchronous on the WM goroutine; listener notifications are deferred internally
+	if c.Iconic() {
+		// adopted while minimised: there is no frame to raise or focus yet
+		windowClientListUpdate(x)
+		windowClientListStackingUpdate(x)
+		return
+	}
 	c.RaiseToTop()
 	// Ensure the frame is above all root windows and has focus.
 	// Focus() sends an async client message that GLFW may override, so also
