@@ -14,6 +14,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
+	"time"
 
 	deskDriver "fyne.io/fyne/v2/driver/desktop"
 	"github.com/FyshOS/appie"
@@ -664,7 +666,32 @@ func (d *settingsUI) loadThemeScreen() fyne.CanvasObject {
 	useTheme := func(name string) error {
 		return writeTheme(name, filepath.Dir(storageRoot.Path()), themes.Path())
 	}
+
+	// Installing a theme is finished once this app has loaded it, which the
+	// settings listener reports, so cover the list from the tap until then.
 	var themesWidget *widget.List
+	var applying string     // the theme being installed, empty when idle
+	var written atomic.Bool // set once its file is in place, off the UI thread
+	noticeBG := canvas.NewRectangle(color.Transparent)
+	noticeBG.CornerRadius = theme.InputRadiusSize()
+	notice := container.NewCenter(container.NewStack(noticeBG,
+		container.NewPadded(widget.NewLabel("Applying theme…"))))
+	notice.Hide()
+	finish := func() {
+		applying = ""
+		notice.Hide()
+		themesWidget.Refresh()
+	}
+	fyne.CurrentApp().Settings().AddListener(func(fyne.Settings) {
+		if applying == "" || !written.Load() {
+			return
+		}
+
+		currentTheme = applying
+		fyne.CurrentApp().Preferences().SetString("currentTheme", applying)
+		finish()
+	})
+
 	themesWidget = widget.NewList(
 		func() int {
 			return len(themeList)
@@ -685,21 +712,29 @@ func (d *settingsUI) loadThemeScreen() fyne.CanvasObject {
 			inner := outer.Objects[0].(*fyne.Container)
 			b := inner.Objects[1].(*widget.Button)
 			themeName := themeList[id]
-			if themeName == currentTheme {
+			if themeName == currentTheme || applying != "" {
 				b.Disable()
 			} else {
 				b.Enable()
 			}
 
 			b.OnTapped = func() {
-				if err := useTheme(themeName); err != nil {
-					fyne.LogError("Unable to apply the "+themeName+" theme", err)
-					return
-				}
-
-				currentTheme = themeName
-				fyne.CurrentApp().Preferences().SetString("currentTheme", themeName)
+				applying = themeName
+				written.Store(false)
+				noticeBG.FillColor = theme.Color(theme.ColorNameOverlayBackground)
+				notice.Show()
 				themesWidget.Refresh()
+
+				runAsync(func() {
+					// let the button finish its tap animation before the UI is held up
+					time.Sleep(canvas.DurationStandard)
+					if err := useTheme(themeName); err != nil {
+						fyne.LogError("Unable to apply the "+themeName+" theme", err)
+						fyne.Do(finish)
+						return
+					}
+					written.Store(true)
+				})
 			}
 			p := outer.Objects[1].(*canvas.Image)
 			if builtin, err := bundledThemes.Open(filepath.Join("themes/", themeList[id], "preview.png")); err == nil {
@@ -726,7 +761,8 @@ func (d *settingsUI) loadThemeScreen() fyne.CanvasObject {
 
 	custom := container.NewHBox(layout.NewSpacer(), widget.NewButton("Customise...", d.showCustomise))
 	return container.NewBorder(nil, custom, nil, nil,
-		container.NewBorder(nil, addNew, nil, nil, themesWidget))
+		container.NewBorder(nil, addNew, nil, nil,
+			container.NewStack(themesWidget, notice)))
 }
 
 // showSettings opens the settings window. A non-empty panel title opens that panel directly.
