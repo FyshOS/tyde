@@ -601,14 +601,22 @@ func writeTheme(name, configDir, customDir string) error {
 	}
 	defer in.Close()
 
-	out, err := os.Create(filepath.Join(configDir, "theme.json"))
+	// Atomically write theme file with a write-then-rename to save multiple change notifications.
+	out, err := os.CreateTemp(configDir, "theme-*.json.tmp")
 	if err != nil {
 		return err
 	}
-	defer out.Close()
+	defer os.Remove(out.Name()) // no-op once renamed
 
-	_, err = io.Copy(out, in)
-	return err
+	if _, err = io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	if err = out.Close(); err != nil {
+		return err
+	}
+
+	return os.Rename(out.Name(), filepath.Join(configDir, "theme.json"))
 }
 
 // openTheme finds the JSON for a theme by name, preferring the bundled copy
