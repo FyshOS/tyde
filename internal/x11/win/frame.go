@@ -764,6 +764,9 @@ func (f *frame) lookupResizeCursor(x, y int16) xproto.Cursor {
 
 func (f *frame) mousePress(x, y int16, b xproto.Button, mods uint16) {
 	if b >= xproto.ButtonIndex4 && mods > 0 {
+		if tyde.Instance().Settings().DisableWindowAlpha() {
+			return
+		}
 		if !f.transparencySet {
 			f.transparencySet = true
 			if !f.client.Focused() {

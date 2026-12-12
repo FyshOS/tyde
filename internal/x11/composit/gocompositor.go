@@ -1175,6 +1175,10 @@ func snapshotWindows(conn *xgb.Conn, screen *tyde.Screen, offsetY int) image.Ima
 // windows without recapturing their content.
 func refreshTranslucency(conn *xgb.Conn, ws *widgets) {
 	activeWin, _ := x11.WindowActiveGet(xu)
+	shadows := true
+	if inst := tyde.Instance(); inst != nil {
+		shadows = !inst.Settings().DisableWindowShadows()
+	}
 
 	changed := false
 	for _, c := range clients {
@@ -1185,6 +1189,7 @@ func refreshTranslucency(conn *xgb.Conn, ws *widgets) {
 		translucency := computeTranslucency(conn, c)
 		managed, _ := wmWindow(c).(x11.XWin) // menus and the like cast no shadow
 		active := managed != nil && managed.ChildID() == activeWin
+		shadow := shadows && managed != nil
 
 		for i := range ws.screens {
 			sw := &ws.screens[i]
@@ -1197,8 +1202,8 @@ func refreshTranslucency(conn *xgb.Conn, ws *widgets) {
 					wi.Img.Translucency = translucency
 					changed = true
 				}
-				if wi.Shadow != (managed != nil) || wi.Active != active {
-					wi.Shadow, wi.Active = managed != nil, active
+				if wi.Shadow != shadow || wi.Active != active {
+					wi.Shadow, wi.Active = shadow, active
 					changed = true
 				}
 			}
@@ -1211,6 +1216,10 @@ func refreshTranslucency(conn *xgb.Conn, ws *widgets) {
 }
 
 func computeTranslucency(conn *xgb.Conn, c *client) float64 {
+	if inst := tyde.Instance(); inst != nil && inst.Settings().DisableWindowAlpha() {
+		return 0
+	}
+
 	// Check if this is the top visible window
 	isTop := true
 	idx := -1

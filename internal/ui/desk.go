@@ -142,8 +142,11 @@ func (l *desktop) setDesktop(id int, cube bool) {
 	l.runDeskMove() // a roll cut short before half way still owes its move
 
 	if cube {
-		l.startDeskCube(old, id)
 		l.flashDeskBadge(id) // the overview grows its own label into the badge instead
+		cube = !l.Settings().Disable3DAnimations()
+	}
+	if cube {
+		l.startDeskCube(old, id)
 	}
 
 	l.desk = id

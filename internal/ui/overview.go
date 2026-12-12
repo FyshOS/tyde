@@ -156,6 +156,24 @@ func (o *deskOverview) animate(from, to float32, focus int, onDone func()) {
 		s.Uniforms["focus"] = float32(focus)
 	}
 
+	if o.desk.Settings().Disable3DAnimations() {
+		// No zoom: jump straight to the end state.
+		for _, s := range o.shaders {
+			s.Uniforms["progress"] = to
+			s.Refresh()
+		}
+		for _, sw := range o.desk.screenWindows {
+			refreshShaderParent(sw) // a just-shown shader needs its parent painted
+		}
+		if o.content != nil {
+			o.content.setCamera(focus, to, 1)
+		}
+		if onDone != nil {
+			onDone()
+		}
+		return
+	}
+
 	var a *fyne.Animation
 	a = fyne.NewAnimation(canvas.DurationStandard, func(f float32) {
 		if o.anim != a {

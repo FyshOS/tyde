@@ -106,6 +106,14 @@ func (d *settingsUI) loadAppearanceScreen() fyne.CanvasObject {
 		d.settings.setNarrowWidgetPanel(b)
 	}
 
+	effectsLabel := widget.NewLabelWithStyle("Effects", fyne.TextAlignCenter, fyne.TextStyle{Bold: true})
+	noShadows := widget.NewCheck("Disable Window Shadows", d.settings.setDisableWindowShadows)
+	noShadows.Checked = d.settings.DisableWindowShadows()
+	noAlpha := widget.NewCheck("Disable Window Transparency", d.settings.setDisableWindowAlpha)
+	noAlpha.Checked = d.settings.DisableWindowAlpha()
+	no3D := widget.NewCheck("Disable 3D Animations", d.settings.setDisable3DAnimations)
+	no3D.Checked = d.settings.Disable3DAnimations()
+
 	borderButtonLabel := widget.NewLabelWithStyle("Border Button Position", fyne.TextAlignCenter, fyne.TextStyle{Bold: true})
 	borderButton := &widget.Select{Options: []string{"Left", "Right"}}
 	borderButton.SetSelected(d.settings.BorderButtonPosition())
@@ -150,10 +158,11 @@ func (d *settingsUI) loadAppearanceScreen() fyne.CanvasObject {
 	time := container.NewBorder(nil, nil, clockLabel, clockFormat)
 	lay := container.NewBorder(nil, nil, layoutLabel, narrowWidget)
 	border := container.NewBorder(nil, nil, borderButtonLabel, borderButton)
+	effects := container.NewBorder(nil, nil, effectsLabel, container.NewVBox(noShadows, noAlpha, no3D))
 	saver := container.NewBorder(nil, nil, saverLabel, saverType)
 	saverPref := container.NewGridWithColumns(2, layout.NewSpacer(),
 		container.NewBorder(nil, nil, widget.NewLabel("Label:"), saverClock, saverText))
-	return container.NewVBox(newThemeModeChoice(), computer, time, lay, border, saver, saverPref)
+	return container.NewVBox(newThemeModeChoice(), computer, time, lay, border, effects, saver, saverPref)
 }
 
 func (d *settingsUI) loadBackgroundScreen() fyne.CanvasObject {

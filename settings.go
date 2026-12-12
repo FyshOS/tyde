@@ -41,6 +41,10 @@ type DeskSettings interface {
 	DesktopNames() []string // user-given desktop names, index by desktop; may be shorter than the count
 	NarrowWidgetPanel() bool
 
+	DisableWindowShadows() bool // true to draw windows without a drop shadow
+	DisableWindowAlpha() bool   // true to draw every window fully opaque
+	Disable3DAnimations() bool  // true to skip the desktop cube roll and overview zoom
+
 	LauncherIcons() []string
 	LauncherDisableTaskbar() bool
 

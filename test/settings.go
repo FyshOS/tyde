@@ -21,6 +21,9 @@ type Settings struct {
 	moduleNames []string
 
 	narrowPanel  bool
+	noShadows    bool
+	noAlpha      bool
+	no3D         bool
 	desktopCount int
 	desktopNames []string
 }
@@ -112,6 +115,36 @@ func (s *Settings) NarrowWidgetPanel() bool {
 // SetNarrowWidgetPanel allows tests to specify the value for a narrow widget panel.
 func (s *Settings) SetNarrowWidgetPanel(narrow bool) {
 	s.narrowPanel = narrow
+}
+
+// DisableWindowShadows returns true when windows should be drawn without a shadow.
+func (s *Settings) DisableWindowShadows() bool {
+	return s.noShadows
+}
+
+// SetDisableWindowShadows allows tests to turn off the window shadows.
+func (s *Settings) SetDisableWindowShadows(disable bool) {
+	s.noShadows = disable
+}
+
+// DisableWindowAlpha returns true when every window should be drawn fully opaque.
+func (s *Settings) DisableWindowAlpha() bool {
+	return s.noAlpha
+}
+
+// SetDisableWindowAlpha allows tests to turn off window translucency.
+func (s *Settings) SetDisableWindowAlpha(disable bool) {
+	s.noAlpha = disable
+}
+
+// Disable3DAnimations returns true when desktops should switch without the cube roll.
+func (s *Settings) Disable3DAnimations() bool {
+	return s.no3D
+}
+
+// SetDisable3DAnimations allows tests to turn off the 3D animations.
+func (s *Settings) SetDisable3DAnimations(disable bool) {
+	s.no3D = disable
 }
 
 // BorderButtonPosition returns the position of the toolbar buttons.

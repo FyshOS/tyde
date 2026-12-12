@@ -40,6 +40,7 @@ type deskSettings struct {
 	moduleNames []string
 
 	narrowPanel                   bool
+	noShadows, noAlpha, no3D      bool
 	screenSaverClock              bool
 	screenSaver, screenSaverLabel string
 
@@ -81,6 +82,18 @@ func (d *deskSettings) ModuleNames() []string {
 
 func (d *deskSettings) NarrowWidgetPanel() bool {
 	return d.narrowPanel
+}
+
+func (d *deskSettings) DisableWindowShadows() bool {
+	return d.noShadows
+}
+
+func (d *deskSettings) DisableWindowAlpha() bool {
+	return d.noAlpha
+}
+
+func (d *deskSettings) Disable3DAnimations() bool {
+	return d.no3D
 }
 
 func (d *deskSettings) ScreenSaverClock() bool {
@@ -198,6 +211,21 @@ func (d *deskSettings) setNarrowWidgetPanel(narrow bool) {
 	d.narrowPanel = narrow
 	fyne.CurrentApp().Preferences().SetBool("narrowpanel", narrow)
 	d.apply()
+}
+
+func (d *deskSettings) setDisableWindowShadows(disable bool) {
+	d.noShadows = disable
+	fyne.CurrentApp().Preferences().SetBool("disablewindowshadows", disable)
+}
+
+func (d *deskSettings) setDisableWindowAlpha(disable bool) {
+	d.noAlpha = disable
+	fyne.CurrentApp().Preferences().SetBool("disablewindowalpha", disable)
+}
+
+func (d *deskSettings) setDisable3DAnimations(disable bool) {
+	d.no3D = disable
+	fyne.CurrentApp().Preferences().SetBool("disable3danimations", disable)
 }
 
 func (d *deskSettings) setScreenSaver(saver string) {
@@ -340,6 +368,9 @@ func (d *deskSettings) load() {
 	}
 	d.modifier = fyne.KeyModifier(fyne.CurrentApp().Preferences().IntWithFallback("keyboardmodifier", int(fyne.KeyModifierSuper)))
 	d.narrowPanel = fyne.CurrentApp().Preferences().BoolWithFallback("narrowpanel", true)
+	d.noShadows = fyne.CurrentApp().Preferences().Bool("disablewindowshadows")
+	d.noAlpha = fyne.CurrentApp().Preferences().Bool("disablewindowalpha")
+	d.no3D = fyne.CurrentApp().Preferences().Bool("disable3danimations")
 
 	d.borderButtonPosition = fyne.CurrentApp().Preferences().StringWithFallback("borderbuttonposition", "Right")
 	d.screenSaver = fyne.CurrentApp().Preferences().StringWithFallback("savertype", "FyshOS")
