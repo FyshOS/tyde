@@ -640,6 +640,7 @@ func (f *frame) mouseDrag(x, y int16) {
 
 	f.mouseX = x
 	f.mouseY = y
+	f.client.held.Store(true)
 
 	if f.moveOnly {
 		f.moveX += moveDeltaX
@@ -861,6 +862,7 @@ func (f *frame) mouseRelease(x, y int16, b xproto.Button) {
 	if b != xproto.ButtonIndex1 {
 		return
 	}
+	f.client.held.Store(false)
 	titleHeight := x11.TitleHeight(x11.XWin(f.client))
 
 	relX := x - f.x

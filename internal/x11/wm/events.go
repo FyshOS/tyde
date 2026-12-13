@@ -222,6 +222,10 @@ func (x *x11WM) handleInitialHints(ev xproto.ClientMessageEvent, hint string) {
 	}
 }
 
+// buttonMasks are the pointer button bits of an event's key/button state.
+const buttonMasks = xproto.ButtonMask1 | xproto.ButtonMask2 | xproto.ButtonMask3 |
+	xproto.ButtonMask4 | xproto.ButtonMask5
+
 func (x *x11WM) handleKeyPress(ev xproto.KeyPressEvent) {
 	if screenSaverActive {
 		return
@@ -259,12 +263,14 @@ func (x *x11WM) handleKeyPress(ev xproto.KeyPressEvent) {
 			}
 		}
 	}
-	numlock := ev.State & xproto.ModMask2
+	// Compare modifier keys only: a held pointer button is in the state too, and
+	// a shortcut should still work part way through a window drag.
+	state := ev.State &^ (xproto.ModMask2 | buttonMasks)
 	if desk, ok := tyde.Instance().(wm.ShortcutManager); ok {
 		for _, shortcut := range desk.Shortcuts() {
 			mask := x.modifierToKeyMask(shortcut.Modifier)
 			code := x.keyNameToCode(shortcut.KeyName)
-			if code == ev.Detail && (mask == ev.State-numlock || mask == xproto.ModMaskAny) {
+			if code == ev.Detail && (mask == state || mask == xproto.ModMaskAny) {
 				fyne.Do(func() {
 					desk.TypedShortcut(shortcut)
 				})

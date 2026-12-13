@@ -4,6 +4,8 @@
 package win
 
 import (
+	"sync/atomic"
+
 	image2 "fyne.io/fyne/v2/canvas/image"
 	"github.com/BurntSushi/xgb/xproto"
 	"github.com/BurntSushi/xgbutil/ewmh"
@@ -27,6 +29,7 @@ type client struct {
 	iconic    bool
 	maximized bool
 	pinned    bool
+	held      atomic.Bool // being dragged by the pointer
 	props     *clientProperties
 
 	restoreX, restoreY          int16
@@ -142,7 +145,7 @@ func (c *client) SetDesktop(id int) {
 	diff := id - c.desk
 	c.desk = id
 
-	if c.pinned {
+	if c.pinned || c.held.Load() { // a held window stays with the pointer
 		return
 	}
 
@@ -219,7 +222,11 @@ func (c *client) Iconify() {
 	}
 
 	c.stateMessage(icccm.StateIconic)
-	windowStateSet(c.wm.X(), c.win, icccm.StateIconic)
+}
+
+// Held reports whether the user is currently dragging this window with the pointer.
+func (c *client) Held() bool {
+	return c.held.Load()
 }
 
 func (c *client) Iconic() bool {
@@ -305,6 +312,7 @@ func (c *client) NotifyFullscreen() {
 func (c *client) NotifyIconify() {
 	c.iconic = true
 	c.frame.hide()
+	windowStateSet(c.wm.X(), c.win, icccm.StateIconic)
 	x11.WindowExtendedHintsAdd(c.wm.X(), c.win, "_NET_WM_STATE_HIDDEN")
 }
 
@@ -340,6 +348,7 @@ func (c *client) NotifyMouseRelease(x, y int16, b xproto.Button) {
 }
 
 func (c *client) NotifyMoveResizeEnded() {
+	c.held.Store(false)
 	c.frame.endConfigureLoop()
 	c.frame.notifyInnerGeometry()
 }
@@ -428,6 +437,7 @@ func (c *client) Size() fyne.Size {
 }
 
 func (c *client) QueueMoveResizeGeometry(x int, y int, width uint, height uint) {
+	c.held.Store(true)
 	c.frame.queueGeometry(int16(x), int16(y), uint16(width), uint16(height), true)
 }
 

@@ -164,6 +164,15 @@ func (l *desktop) setDesktop(id int, cube bool) {
 			if win.Pinned() {
 				continue
 			}
+			if h, ok := win.(interface{ Held() bool }); ok && h.Held() {
+				// Dragged through the switch: it stays under the pointer and
+				// so lands on the new desktop.
+				win.SetDesktop(id)
+				for _, sw := range l.screenWindows {
+					delete(sw.deskSnapshots, old) // captured with the window still there
+				}
+				continue
+			}
 			pos := win.Position()
 			off := offPix / l.Screens().ScreenForWindow(win).CanvasScale()
 			win.Move(fyne.NewPos(pos.X, pos.Y+off))
