@@ -21,27 +21,23 @@ func FindAppFromWinInfo(win tyde.Window, provider appie.Provider) appie.AppData 
 		return nil
 	}
 
-	cmd := win.Properties().Command()
-	if cmd != "" {
-		apps := provider.FindAppsMatching(cmd)
-		if len(apps) > 0 {
-			return apps[0]
+	// an exact match on the desktop file ID or name identifies the app.
+	props := win.Properties()
+	ids := append([]string{props.Command()}, props.Class()...)
+	ids = append(ids, props.IconName())
+	for _, id := range ids {
+		if id == "" {
+			continue
+		}
+		if app := provider.FindAppFromName(id); app != nil {
+			return app
 		}
 	}
-
-	for _, class := range win.Properties().Class() {
-		if class != "" {
-			apps := provider.FindAppsMatching(class)
-			if len(apps) > 0 {
-				return apps[0]
-			}
+	for _, id := range ids {
+		if id == "" {
+			continue
 		}
-	}
-
-	icon := win.Properties().IconName()
-	if icon != "" {
-		apps := provider.FindAppsMatching(icon)
-		if len(apps) > 0 {
+		if apps := provider.FindAppsMatching(id); len(apps) > 0 {
 			return apps[0]
 		}
 	}
