@@ -141,21 +141,6 @@ func (d *settingsUI) loadAppearanceScreen() fyne.CanvasObject {
 		d.settings.setScreenSaverClock(b)
 	}
 
-	themeLabel := widget.NewLabel(d.settings.IconTheme())
-	themeIcons := container.NewHBox()
-	d.populateThemeIcons(themeIcons, d.settings.IconTheme())
-	themeList := container.NewVBox()
-	for _, themeName := range tyde.Instance().IconProvider().AvailableThemes() {
-		themeButton := widget.NewButton(themeName, nil)
-		themeButton.OnTapped = func() {
-			themeLabel.SetText(themeButton.Text)
-
-			tyde.Instance().IconProvider().ClearCache()
-			d.populateThemeIcons(themeIcons, themeButton.Text)
-		}
-		themeList.Add(themeButton)
-	}
-
 	computer := newComputerTypeChoice(d.settings.ComputerType(), d.settings.setComputerType)
 	time := container.NewBorder(nil, nil, clockLabel, clockFormat)
 	lay := container.NewBorder(nil, nil, layoutLabel, narrowWidget)
@@ -357,7 +342,8 @@ func (d *settingsUI) populateOrderList(list *fyne.Container, add fyne.CanvasObje
 	list.Refresh()
 }
 
-func (d *settingsUI) loadBarScreen() fyne.CanvasObject {
+// loadIconsScreen configures the icons pinned to the app bar and the theme they are drawn from.
+func (d *settingsUI) loadIconsScreen() fyne.CanvasObject {
 	addButton := widget.NewButtonWithIcon("", theme.ContentAddIcon(), func() {})
 	addIcon := canvas.NewImageFromResource(theme.ContentAddIcon())
 	addIcon.FillMode = canvas.ImageFillContain
@@ -379,17 +365,31 @@ func (d *settingsUI) loadBarScreen() fyne.CanvasObject {
 	disableTaskbar := widget.NewCheck("Disable Taskbar", nil)
 	disableTaskbar.SetChecked(d.settings.LauncherDisableTaskbar())
 
-	details := container.NewVBox(widget.NewSeparator(), widget.NewRichTextFromMarkdown("## Configuration"),
-		disableTaskbar)
+	iconTheme := d.settings.IconTheme()
+	themeIcons := container.NewHBox()
+	d.populateThemeIcons(themeIcons, iconTheme)
+	themeSelect := widget.NewSelect(tyde.Instance().IconProvider().AvailableThemes(), func(name string) {
+		iconTheme = name
+		tyde.Instance().IconProvider().ClearCache() // or the preview shows what was loaded before
+		d.populateThemeIcons(themeIcons, name)
+	})
+	themeSelect.Selected = iconTheme
+	themeHelp := widget.NewLabel("Icons missing from the chosen theme are taken from other installed themes.")
+	themeHelp.Wrapping = fyne.TextWrapWord
+
+	details := container.NewVBox(disableTaskbar,
+		widget.NewSeparator(), widget.NewRichTextFromMarkdown("## Icon Theme"),
+		container.NewBorder(nil, nil, themeSelect, nil, container.NewHScroll(themeIcons)), themeHelp)
 
 	applyButton := container.NewHBox(layout.NewSpacer(),
 		&widget.Button{Text: "Apply", Importance: widget.HighImportance, OnTapped: func() {
 			d.settings.setLauncherDisableTaskbar(disableTaskbar.Checked)
 			d.settings.setLauncherIcons(d.launcherIcons)
+			d.settings.setIconTheme(iconTheme)
 		}})
 
 	return container.NewBorder(nil, applyButton, nil, nil,
-		container.NewVBox(bar, details))
+		container.NewVBox(widget.NewRichTextFromMarkdown("## App Bar"), bar, details))
 }
 
 // loadNetworkScreen builds the Wi-Fi management tab from our networks app package.
@@ -799,7 +799,7 @@ func (w *widgetPanel) showSettings(panel string) {
 			{title: "Theme", icon: theme.ColorPaletteIcon(), build: ui.loadThemeScreen},
 		}},
 		{title: "Desktop", panels: []*settingsPanel{
-			{title: "App Bar", icon: wmtheme.IconifyIcon, build: ui.loadBarScreen},
+			{title: "Icons", icon: wmtheme.IconsIcon, build: ui.loadIconsScreen},
 			{title: "Keyboard", icon: wmtheme.KeyboardIcon, build: ui.loadKeyboardScreen},
 			{title: "Modules", icon: theme.SettingsIcon(), build: ui.loadModulesScreen},
 			{title: "AI", icon: ai.Icon, build: ui.loadAIScreen},

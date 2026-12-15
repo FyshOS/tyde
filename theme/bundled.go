@@ -86,6 +86,13 @@ var resourceIconPng = &fyne.StaticResource{
 	StaticContent: resourceIconPngData,
 }
 
+//go:embed assets/icons.svg
+var resourceIconsSvgData []byte
+var resourceIconsSvg = &fyne.StaticResource{
+	StaticName:    "assets/icons.svg",
+	StaticContent: resourceIconsSvgData,
+}
+
 //go:embed assets/internet.svg
 var resourceInternetSvgData []byte
 var resourceInternetSvg = &fyne.StaticResource{
@@ -119,13 +126,6 @@ var resourceMaximizeSvgData []byte
 var resourceMaximizeSvg = &fyne.StaticResource{
 	StaticName:    "assets/maximize.svg",
 	StaticContent: resourceMaximizeSvgData,
-}
-
-//go:embed assets/minimize.svg
-var resourceMinimizeSvgData []byte
-var resourceMinimizeSvg = &fyne.StaticResource{
-	StaticName:    "assets/minimize.svg",
-	StaticContent: resourceMinimizeSvgData,
 }
 
 //go:embed assets/mute.svg

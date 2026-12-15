@@ -57,8 +57,8 @@ var (
 	BrokenImageIcon = theme.NewThemedResource(resourceBrokenimageSvg)
 	// MaximizeIcon is the material design icon for maximizing a window
 	MaximizeIcon = theme.NewThemedResource(resourceMaximizeSvg)
-	// IconifyIcon is the material design icon for minimizing a window
-	IconifyIcon = theme.NewThemedResource(resourceMinimizeSvg)
+	// IconsIcon is the material design shapes icon for the app icon settings
+	IconsIcon = theme.NewThemedResource(resourceIconsSvg)
 	// KeyboardIcon is the material design icon for the keyboard settings
 	KeyboardIcon = theme.NewThemedResource(resourceKeyboardSvg)
 	// LockIcon is the material design icon for the screen lock icon
