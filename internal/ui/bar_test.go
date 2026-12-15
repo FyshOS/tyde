@@ -115,7 +115,7 @@ func TestIconsAndIconThemeChange(t *testing.T) {
 	testBar.updateIcons()
 
 	assert.Equal(t, "TestIconTheme", testBar.desk.Settings().IconTheme())
-	assert.Equal(t, wmTheme.IconifyIcon, testBar.children[1].(*barIcon).resource)
+	assert.Equal(t, wmTheme.IconsIcon, testBar.children[1].(*barIcon).resource)
 }
 
 func TestIconOrderChange(t *testing.T) {

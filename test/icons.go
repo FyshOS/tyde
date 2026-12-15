@@ -51,7 +51,7 @@ func (tad *testAppData) Icon(theme string, size int) fyne.Resource {
 	} else if theme == "Maximize" {
 		return wmTheme.MaximizeIcon
 	}
-	return wmTheme.IconifyIcon
+	return wmTheme.IconsIcon
 }
 
 func (tad *testAppData) MimeTypes() []string {
