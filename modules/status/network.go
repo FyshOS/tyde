@@ -29,10 +29,6 @@ const (
 	networkNameWifi     = "Wi-Fi"
 )
 
-// airportPath is where macOS up to 26 shipped the airport utility. It is gone
-// from macOS 27 and later, where networksetup is used instead.
-const airportPath = "/System/Library/PrivateFrameworks/Apple80211.framework/Resources/airport"
-
 type network struct {
 	name *widget.Label
 	icon *widget.Button
@@ -67,30 +63,18 @@ func (n *network) wirelessName() (string, error) {
 			return "", errors.New("no network connected")
 		}
 	} else {
-		return wifiNetwork()
+		return macOSWifiName()
 	}
 	return strings.TrimSpace(net), nil
 }
 
-// wifiNetwork reports the name of the current Wi-Fi network on macOS.
-//
-// macOS 26 and earlier read it from the airport utility. That utility is gone
-// in macOS 27, where networksetup has to be asked instead - but it reports a
-// missing association, not an error, so "" with no error means "no Wi-Fi".
-func wifiNetwork() (string, error) {
-	dev := airportDevice()
-	if dev == "" { // no Wi-Fi hardware, as on CI runners and Mac minis
+// macOSWifiName reports the name of the current Wi-Fi network on macOS using
+// networksetup. Unassociated ports print a notice and exit 0, so "" with no
+// error means "no Wi-Fi".
+func macOSWifiName() (string, error) {
+	dev := macOSWifiDevice()
+	if dev == "" { // not macOS or no Wi-Fi hardware (e.g. CI runners and Mac minis)
 		return "", nil
-	}
-
-	if airport, _ := exec.LookPath(airportPath); airport != "" {
-		out, err := exec.Command(airport, "-I").Output()
-		if err != nil {
-			log.Println("Error getting network info from airport utility", err)
-			return "", err
-		}
-
-		return parseAirportNetwork(string(out)), nil
 	}
 
 	out, err := exec.Command("networksetup", "-getairportnetwork", dev).Output()
@@ -99,18 +83,14 @@ func wifiNetwork() (string, error) {
 		return "", err
 	}
 
-	return parseAirportNetwork(string(out)), nil
+	return parseMacOSWifiNetwork(string(out)), nil
 }
 
-// parseAirportNetwork reads the network name out of airport -I output, which
-// has a " SSID: name" line, or networksetup -getairportnetwork output, which is
-// a "Current Wi-Fi Network: name" line or a notice that nothing is associated.
-func parseAirportNetwork(out string) string {
+// parseMacOSWifiNetwork reads the network name out of "networksetup -getairportnetwork"
+// output, which is either "Current Wi-Fi Network: name" or an unassociated notice.
+func parseMacOSWifiNetwork(out string) string {
 	for _, line := range strings.Split(out, "\n") {
 		line = strings.TrimSpace(line)
-		if name, ok := strings.CutPrefix(line, "SSID:"); ok {
-			return strings.TrimSpace(name)
-		}
 		if name, ok := strings.CutPrefix(line, "Current Wi-Fi Network:"); ok {
 			return strings.TrimSpace(name)
 		}
@@ -119,20 +99,24 @@ func parseAirportNetwork(out string) string {
 	return ""
 }
 
-// airportDevice returns the macOS device name of the Wi-Fi hardware port,
-// or "" if this machine has none (as on CI runners and Mac minis without Wi-Fi).
-func airportDevice() string {
+// macOSWifiDevice returns the macOS device name of the Wi-Fi hardware port,
+// or "" on non-macOS hosts or machines without Wi-Fi hardware.
+func macOSWifiDevice() string {
+	if _, err := exec.LookPath("networksetup"); err != nil { // not macOS
+		return ""
+	}
+
 	out, err := exec.Command("networksetup", "-listallhardwareports").Output()
 	if err != nil {
 		log.Println("Error running networksetup tool", err)
 		return ""
 	}
 
-	return parseAirportDevice(string(out))
+	return parseMacOSWifiDevice(string(out))
 }
 
-// parseAirportDevice picks the Wi-Fi device out of "networksetup -listallhardwareports" output.
-func parseAirportDevice(out string) string {
+// parseMacOSWifiDevice picks the Wi-Fi device out of "networksetup -listallhardwareports" output.
+func parseMacOSWifiDevice(out string) string {
 	lines := strings.Split(out, "\n")
 	for i, line := range lines {
 		if !strings.HasPrefix(line, "Hardware Port: Wi-Fi") && !strings.HasPrefix(line, "Hardware Port: AirPort") {
@@ -161,7 +145,7 @@ func (n *network) isBlocked() (bool, error) {
 		return false, nil
 	}
 	if ip, _ := exec.LookPath("networksetup"); ip != "" {
-		dev := airportDevice()
+		dev := macOSWifiDevice()
 		if dev == "" { // no Wi-Fi hardware, so nothing to block
 			return false, nil
 		}
@@ -234,7 +218,7 @@ func (n *network) networkName() string {
 	// macOS 27 withholds the network name unless the process may use location
 	// services, so a wireless link has to be reported without it. Falling
 	// through here labelled Wi-Fi as "Ethernet".
-	if wifiConnected() {
+	if macOSWifiConnected() {
 		return networkNameWifi
 	}
 
@@ -245,15 +229,11 @@ func (n *network) networkName() string {
 	return ""
 }
 
-// wifiConnected reports whether the macOS Wi-Fi port has an active link, which
-// stays readable when the network name itself is withheld.
-func wifiConnected() bool {
-	if _, err := exec.LookPath("networksetup"); err != nil { // not macOS
-		return false
-	}
-
-	dev := airportDevice()
-	if dev == "" { // no Wi-Fi hardware, as on CI runners and Mac minis
+// macOSWifiConnected reports whether the macOS Wi-Fi port has an active link,
+// which stays readable when the network name itself is withheld.
+func macOSWifiConnected() bool {
+	dev := macOSWifiDevice()
+	if dev == "" { // not macOS or no Wi-Fi hardware
 		return false
 	}
 
@@ -263,12 +243,12 @@ func wifiConnected() bool {
 		return false
 	}
 
-	return parseInterfaceUp(string(out))
+	return parseMacOSInterfaceUp(string(out))
 }
 
-// parseInterfaceUp reads the link state out of a single "ifconfig <device>"
+// parseMacOSInterfaceUp reads the link state out of a single "ifconfig <device>"
 // listing, which carries a "status: active" line when the interface is up.
-func parseInterfaceUp(out string) bool {
+func parseMacOSInterfaceUp(out string) bool {
 	for _, line := range strings.Split(out, "\n") {
 		if strings.TrimSpace(line) == "status: active" {
 			return true
@@ -371,7 +351,7 @@ func (n *network) setFlightMode(block bool) error {
 	}
 
 	if ip, _ := exec.LookPath("networksetup"); ip != "" {
-		dev := airportDevice()
+		dev := macOSWifiDevice()
 		if dev == "" { // no Wi-Fi hardware, so nothing to toggle
 			return nil
 		}
