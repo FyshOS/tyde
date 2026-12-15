@@ -206,14 +206,18 @@ func (b *bar) updateIcons() {
 }
 
 func (b *bar) appIcon(data appie.AppData) fyne.Resource {
-	return data.Icon(b.desk.Settings().IconTheme(), int(b.iconSize()*b.desk.Screens().Primary().CanvasScale()))
+	icon := data.Icon(b.desk.Settings().IconTheme(), int(b.iconSize()*b.desk.Screens().Primary().CanvasScale()))
+	if icon == nil {
+		return wmTheme.BrokenImageIcon
+	}
+	return icon
 }
 
 func (b *bar) winIcon(win *appWindow) fyne.Resource {
 	app := win.findApp()
 	if app != nil {
 		icon := b.appIcon(app)
-		if icon != nil && icon != wmTheme.BrokenImageIcon {
+		if icon != wmTheme.BrokenImageIcon {
 			return icon
 		}
 	}

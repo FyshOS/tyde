@@ -15,8 +15,8 @@ github.com/BurntSushi/graphics-go v0.0.0-20160129215708-b43f31a4a966 h1:lTG4HQym
 github.com/BurntSushi/graphics-go v0.0.0-20160129215708-b43f31a4a966/go.mod h1:Mid70uvE93zn9wgF92A/r5ixgnvX8Lh68fxp9KQBaI0=
 github.com/BurntSushi/toml v1.6.0 h1:dRaEfpa2VI55EwlIW72hMRHdWouJeRF7TPYhI+AUQjk=
 github.com/BurntSushi/toml v1.6.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
-github.com/FyshOS/appie v0.1.1-0.20261213204628-4f7efc42bb53 h1:bTUNXjn2zutxHnAF5nqNG6m1V5x6HjHuyvS1IbUJtJk=
-github.com/FyshOS/appie v0.1.1-0.20261213204628-4f7efc42bb53/go.mod h1:Gtvb1fKDXbE9HjMtoYdB2MPSSGy6PdtMl0TC9dSF8q0=
+github.com/FyshOS/appie v0.1.1 h1:+71/xZXo/G8F4fd9q0F9hz1uAE23xDHjEXG7TMUjuOM=
+github.com/FyshOS/appie v0.1.1/go.mod h1:Gtvb1fKDXbE9HjMtoYdB2MPSSGy6PdtMl0TC9dSF8q0=
 github.com/FyshOS/backgrounds v0.1.1-0.20260808235716-a384bdf00565 h1:/XvRl5IwSOxG8A39KHoR+/jYImG6e/U880syCgesGtU=
 github.com/FyshOS/backgrounds v0.1.1-0.20260808235716-a384bdf00565/go.mod h1:kKw27b5wnA9VRNamXgHT7RrAQa3niyX4DKO18aR7yII=
 github.com/FyshOS/dryvers v0.0.0-20260822220245-fe9aeb6f880e h1:IWJnpWxDvmIfRntbMtWLyE/lyypssNZtGc4mVOr3jaM=
