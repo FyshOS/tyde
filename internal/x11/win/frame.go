@@ -163,9 +163,17 @@ func newFrame(c *client) *frame {
 		xproto.EventMaskButtonPress | xproto.EventMaskButtonRelease | xproto.EventMaskButtonMotion |
 		xproto.EventMaskKeyPress | xproto.EventMaskPointerMotion | xproto.EventMaskFocusChange |
 		xproto.EventMaskPropertyChange | xproto.EventMaskLeaveWindow}
-	err = xproto.CreateWindowChecked(c.wm.Conn(), c.wm.X().Screen().RootDepth, f.Id, c.wm.X().RootWin(),
-		x, y, w, h, 0, xproto.WindowClassInputOutput, c.wm.X().Screen().RootVisual,
-		xproto.CwEventMask, values).Check()
+	depth, visual, mask := c.wm.X().Screen().RootDepth, c.wm.X().Screen().RootVisual, uint32(xproto.CwEventMask)
+	if attrs.Depth == 32 {
+		// A window with alpha needs a frame that has it too, or the server.
+		if cmap, v, ok := alphaColormap(c.wm.Conn(), c.wm.X().RootWin(), c.win); ok {
+			depth, visual = 32, v
+			mask = xproto.CwBorderPixel | xproto.CwEventMask | xproto.CwColormap
+			values = []uint32{0, values[0], uint32(cmap)}
+		}
+	}
+	err = xproto.CreateWindowChecked(c.wm.Conn(), depth, f.Id, c.wm.X().RootWin(),
+		x, y, w, h, 0, xproto.WindowClassInputOutput, visual, mask, values).Check()
 	if err != nil {
 		fyne.LogError("Create Window Error", err)
 		return nil
@@ -217,6 +225,36 @@ func newFrame(c *client) *frame {
 	framed.notifyInnerGeometry()
 
 	return framed
+}
+
+// alphaColormaps holds the colormap that frames are created with for each
+// visual that has alpha. Main goroutine only.
+var alphaColormaps = map[xproto.Visualid]xproto.Colormap{}
+
+// alphaColormap returns the visual of win, a window with alpha, and a colormap
+// that a frame for it can be created with.
+func alphaColormap(conn *xgb.Conn, root, win xproto.Window) (xproto.Colormap, xproto.Visualid, bool) {
+	attrs, err := xproto.GetWindowAttributes(conn, win).Reply()
+	if err != nil {
+		fyne.LogError("Get Window Attributes Error", err)
+		return 0, 0, false
+	}
+	if cmap, ok := alphaColormaps[attrs.Visual]; ok {
+		return cmap, attrs.Visual, true
+	}
+
+	cmap, err := xproto.NewColormapId(conn)
+	if err != nil {
+		fyne.LogError("Colormap ID Error", err)
+		return 0, 0, false
+	}
+	err = xproto.CreateColormapChecked(conn, xproto.ColormapAllocNone, cmap, root, attrs.Visual).Check()
+	if err != nil {
+		fyne.LogError("Create Colormap Error", err)
+		return 0, 0, false
+	}
+	alphaColormaps[attrs.Visual] = cmap
+	return cmap, attrs.Visual, true
 }
 
 func (f *frame) addBorder() {
