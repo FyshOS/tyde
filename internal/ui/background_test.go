@@ -1,0 +1,139 @@
+package ui
+
+import (
+	"image"
+	"image/color"
+	"image/draw"
+	"image/png"
+	"os"
+	"path/filepath"
+	"testing"
+
+	"fyne.io/fyne/v2/canvas"
+	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/test"
+	"github.com/FyshOS/backgrounds"
+	"github.com/stretchr/testify/assert"
+
+	wmTest "fyshos.com/tyde/test"
+)
+
+// Check the default wallpaper fills our background.
+func TestWallpaperSource_Default(t *testing.T) {
+	test.NewApp()
+
+	img, fill := wallpaperSource(wmTest.NewSettings())
+	assert.NotNil(t, img)
+	assert.Equal(t, "Fill", fill) // the default wallpaper always covers the screen
+}
+
+// Check configured wallpaper file is drawn, with the configured fill mode.
+func TestWallpaperSource_File(t *testing.T) {
+	test.NewApp()
+
+	set := wmTest.NewSettings()
+	set.SetBackground(writeTestWallpaper(t))
+	set.SetBackgroundFill("Fit")
+
+	img, fill := wallpaperSource(set)
+	assert.NotNil(t, img)
+	assert.Equal(t, image.Rect(0, 0, 4, 3), img.Bounds())
+	assert.Equal(t, "Fit", fill)
+}
+
+// An unreadable wallpaper file falls back to the default rather than to nothing.
+func TestWallpaperSource_MissingFile(t *testing.T) {
+	test.NewApp()
+
+	set := wmTest.NewSettings()
+	set.SetBackground(filepath.Join(t.TempDir(), "not-there.png"))
+
+	img, _ := wallpaperSource(set)
+	assert.NotNil(t, img)
+}
+
+// renderWallpaper paints the wallpaper, not just a flat colour fill.
+func TestRenderWallpaper_NotBlank(t *testing.T) {
+	_ = NewEmbeddedDesktop(test.NewApp(), wmTest.NewAppProvider())
+
+	img := renderWallpaper(160, 100)
+	assert.NotNil(t, img)
+	assert.False(t, isUniformImage(img), "wallpaper should be rasterised, not a flat fill")
+}
+
+// A theme change replaces the wallpaper but keeps the module overlays showing,
+// so that modules are not asked for a second widget for the same screen.
+func TestBackground_UpdateWallpaperKeepsModules(t *testing.T) {
+	_ = NewEmbeddedDesktop(test.NewApp(), wmTest.NewAppProvider())
+
+	overlay := canvas.NewRectangle(color.Transparent)
+	oldWallpaper := loadWallpaper()
+	bg := &background{wallpaper: container.NewStack(oldWallpaper, overlay)}
+
+	bg.updateWallpaper()
+	assert.Len(t, bg.wallpaper.Objects, 2)
+	assert.NotSame(t, oldWallpaper, bg.wallpaper.Objects[0])
+	assert.Same(t, overlay, bg.wallpaper.Objects[1])
+}
+
+// writeTestWallpaper saves a small two-tone PNG and returns its path.
+func writeTestWallpaper(t *testing.T) string {
+	t.Helper()
+
+	img := image.NewRGBA(image.Rect(0, 0, 4, 3))
+	for x := 0; x < 4; x++ {
+		img.Set(x, 0, color.RGBA{R: 0xff, A: 0xff})
+		img.Set(x, 1, color.RGBA{G: 0xff, A: 0xff})
+		img.Set(x, 2, color.RGBA{B: 0xff, A: 0xff})
+	}
+
+	path := filepath.Join(t.TempDir(), "wallpaper.png")
+	f, err := os.Create(path)
+	assert.NoError(t, err)
+	assert.NoError(t, png.Encode(f, img))
+	assert.NoError(t, f.Close())
+	return path
+}
+
+// isUniformImage reports whether every pixel of img is the same colour, which is
+// what a preview looks like when the wallpaper could not be rasterised.
+func isUniformImage(img *image.RGBA) bool {
+	if len(img.Pix) < 8 {
+		return true
+	}
+	for i := 4; i < len(img.Pix); i += 4 {
+		if img.Pix[i] != img.Pix[0] || img.Pix[i+1] != img.Pix[1] ||
+			img.Pix[i+2] != img.Pix[2] || img.Pix[i+3] != img.Pix[3] {
+			return false
+		}
+	}
+	return true
+}
+
+// The background setting names a bundled abstract design by key, with anything
+// that is not one falling back to the FyshOS default.
+func TestBundledBackground(t *testing.T) {
+	assert.Equal(t, "Abstract bars", BundledBackground("abstract:bars").Name())
+	assert.Equal(t, backgrounds.Default().Name(), BundledBackground("").Name())
+	assert.Equal(t, backgrounds.Default().Name(), BundledBackground("abstract:nope").Name())
+
+	assert.True(t, IsBundledBackground(""))
+	assert.True(t, IsBundledBackground("abstract:bars"))
+	assert.False(t, IsBundledBackground("/home/me/wall.png"))
+}
+
+// The abstract designs are vector images, so they have to be painted rather
+// than decoded for the previews that rasterise the wallpaper.
+func TestWallpaperSource_Abstract(t *testing.T) {
+	test.NewApp()
+
+	set := wmTest.NewSettings()
+	set.SetBackground("abstract:bars")
+
+	img, fill := wallpaperSource(set)
+	assert.NotNil(t, img)
+	painted := image.NewRGBA(img.Bounds())
+	draw.Draw(painted, painted.Bounds(), img, img.Bounds().Min, draw.Src)
+	assert.False(t, isUniformImage(painted), "abstract design should be painted")
+	assert.Equal(t, "Fill", fill)
+}

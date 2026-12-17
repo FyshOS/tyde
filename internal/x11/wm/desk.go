@@ -27,7 +27,6 @@ import (
 	"github.com/BurntSushi/xgbutil/xevent"
 	"github.com/BurntSushi/xgbutil/xgraphics"
 	"github.com/BurntSushi/xgbutil/xprop"
-	"github.com/FyshOS/backgrounds"
 	"github.com/nfnt/resize"
 
 	"fyne.io/fyne/v2"
@@ -1253,7 +1252,7 @@ func (x *x11WM) unbindShortcuts(win xproto.Window) {
 func (x *x11WM) updatedBackgroundImage(w, h int) image.Image {
 	settings := tyde.Instance().Settings()
 	path := settings.Background()
-	if path != "" {
+	if !ui.IsBundledBackground(path) {
 		file, err := os.Open(path)
 		if err != nil {
 			fyne.LogError("Failed to open background image", err)
@@ -1270,7 +1269,7 @@ func (x *x11WM) updatedBackgroundImage(w, h int) image.Image {
 	}
 
 	set := fyne.CurrentApp().Settings()
-	b := backgrounds.Default()
+	b := ui.BundledBackground(path)
 	c := software.NewCanvas()
 	c.SetContent(b.Load(set.Theme(), set.ThemeVariant()))
 	c.SetScale(1.0)

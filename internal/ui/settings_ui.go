@@ -19,7 +19,7 @@ import (
 
 	deskDriver "fyne.io/fyne/v2/driver/desktop"
 	"github.com/FyshOS/appie"
-	"github.com/FyshOS/backgrounds"
+	"github.com/FyshOS/backgrounds/abstract"
 	"github.com/FyshOS/screens/pkg/screenmanager"
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
@@ -153,18 +153,46 @@ func (d *settingsUI) loadAppearanceScreen() fyne.CanvasObject {
 }
 
 func (d *settingsUI) loadBackgroundScreen() fyne.CanvasObject {
-	var bgPathClear *widget.Button
+	current := fyne.CurrentApp().Preferences().String("background")
+	set := fyne.CurrentApp().Settings()
+
+	// Live preview of the chosen background, rendered inside a monitor surround.
+	screen := canvas.NewImageFromFile("")
+	screen.ScaleMode = canvas.ImageScaleFastest
+
+	// Solid colour drawn behind an image file, shown wherever it does not cover.
+	fileColor := ParseHexColor(d.settings.BackgroundColor())
+	screenColor := canvas.NewRectangle(fileColor)
+	preview := container.NewCenter(monitorSurround(screen, screenColor))
+
+	// Abstract: a grid of the bundled designs to pick from.
+	designs := abstract.All()
+	design := 0
+	for i, a := range designs {
+		if abstractBackgroundKey(a) == current {
+			design = i
+		}
+	}
+	designGrid := widget.NewGridWrap(
+		func() int { return len(designs) },
+		func() fyne.CanvasObject {
+			thumb := canvas.NewImageFromResource(nil)
+			thumb.FillMode = canvas.ImageFillCover
+			thumb.ScaleMode = canvas.ImageScaleFastest
+			thumb.SetMinSize(fyne.NewSize(96, 54))
+			return container.NewPadded(thumb)
+		},
+		func(id widget.GridWrapItemID, o fyne.CanvasObject) {
+			thumb := o.(*fyne.Container).Objects[0].(*canvas.Image)
+			thumb.Resource = designs[id].Load(set.Theme(), set.ThemeVariant()).(*canvas.Image).Resource
+			thumb.Refresh()
+		})
+
+	// Image file: the path, how it fills the screen and the colour behind it.
 	bgPath := widget.NewEntry()
 	bgPath.SetPlaceHolder("Choose an image")
-	bgPathClear = widget.NewButtonWithIcon("", theme.CancelIcon(), func() {
-		bgPath.SetText("")
-		bgPathClear.Disable()
-	})
-
-	if fyne.CurrentApp().Preferences().String("background") != "" {
-		bgPath.SetText(fyne.CurrentApp().Preferences().String("background"))
-	} else {
-		bgPathClear.Disable()
+	if !IsBundledBackground(current) {
+		bgPath.SetText(current)
 	}
 
 	bgDialog := dialog.NewFileOpen(func(file fyne.URIReadCloser, err error) {
@@ -177,7 +205,6 @@ func (d *settingsUI) loadBackgroundScreen() fyne.CanvasObject {
 		_ = file.Close()
 
 		bgPath.SetText(path)
-		bgPathClear.Enable()
 	}, d.win)
 	bgDialog.SetFilter(storage.NewExtensionFileFilter([]string{".jpg", ".jpeg", ".png", ".svg"}))
 	if dir, err := getPicturesDir(); err == nil {
@@ -185,84 +212,120 @@ func (d *settingsUI) loadBackgroundScreen() fyne.CanvasObject {
 	} else {
 		fyne.LogError("error finding pictures dir, falling back to home directory", err)
 	}
+	bgBrowse := widget.NewButtonWithIcon("", theme.FolderOpenIcon(), func() {
+		bgDialog.Show()
+	})
 
-	bgButtons := container.NewHBox(bgPathClear,
-		widget.NewButtonWithIcon("", theme.FolderOpenIcon(), func() {
-			bgDialog.Show()
-		}))
-
-	// Live preview of the chosen image, rendered inside a monitor surround.
-	screen := canvas.NewImageFromFile("")
-	screen.ScaleMode = canvas.ImageScaleFastest
-
-	// Solid colour drawn behind the image, shown wherever it does not cover.
-	screenColor := canvas.NewRectangle(ParseHexColor(d.settings.BackgroundColor()))
-	preview := container.NewCenter(monitorSurround(screen, screenColor))
-
-	set := fyne.CurrentApp().Settings()
 	fillSelect := widget.NewSelect(backgroundFillModes, nil)
+	fillSelect.SetSelected(d.settings.BackgroundFill())
+
+	// One tab per kind of background, each showing available options that apply.
+	defaultPreview, abstractPreview, filePreview := container.NewStack(), container.NewStack(), container.NewStack()
+	fileOptions := container.NewVBox()
+	defaultTab := container.NewTabItem("FyshOS default", defaultPreview)
+	abstractTab := container.NewTabItem("Abstract",
+		container.NewBorder(abstractPreview, nil, nil, nil, designGrid))
+	fileTab := container.NewTabItem("Image file",
+		container.NewBorder(fileOptions, nil, nil, nil, filePreview))
+	source := container.NewAppTabs(defaultTab, abstractTab, fileTab)
+
+	// selected returns the background setting for the current choices.
+	selected := func() string {
+		switch source.Selected() {
+		case abstractTab:
+			return abstractBackgroundKey(designs[design])
+		case fileTab:
+			return bgPath.Text
+		default:
+			return ""
+		}
+	}
 
 	refreshPreview := func() {
-		if bgPath.Text == "" {
-			// The default wallpaper used by the desktop when no image is configured.
+		if choice := selected(); IsBundledBackground(choice) {
+			// Bundled designs always cover the screen, so no colour shows behind.
 			screen.File = ""
-			screen.Resource = backgrounds.Default().Load(set.Theme(), set.ThemeVariant()).(*canvas.Image).Resource
+			screen.Resource = BundledBackground(choice).Load(set.Theme(), set.ThemeVariant()).(*canvas.Image).Resource
 			screen.FillMode = canvas.ImageFillCover
 		} else {
 			screen.Resource = nil
-			screen.File = bgPath.Text
+			screen.File = choice
 			screen.FillMode = backgroundFillMode(fillSelect.Selected)
 		}
 		screen.Refresh()
 	}
 
-	fillSelect.OnChanged = func(string) {
-		refreshPreview()
-	}
-	fillSelect.SetSelected(d.settings.BackgroundFill())
-	bgPath.OnChanged = func(string) {
-		refreshPreview()
-	}
-	set.AddListener(func(s fyne.Settings) {
-		refreshPreview()
-	})
-	refreshPreview() // initialise from the current setting
-
 	// A small swatch showing the currently selected background colour.
-	colorSwatch := canvas.NewRectangle(screenColor.FillColor)
+	colorSwatch := canvas.NewRectangle(fileColor)
 	colorSwatch.CornerRadius = theme.Size(theme.SizeNameInputRadius)
 	colorSwatch.SetMinSize(fyne.NewSize(24, 24))
 
 	colorButton := widget.NewButtonWithIcon("Colour", theme.ColorChromaticIcon(), func() {
 		picker := dialog.NewColorPicker("Background colour", "Colour drawn behind the image",
 			func(c color.Color) {
+				fileColor = color.NRGBAModel.Convert(c).(color.NRGBA)
 				screenColor.FillColor = c
 				screenColor.Refresh()
 				colorSwatch.FillColor = c
 				colorSwatch.Refresh()
 			}, d.win)
 		picker.Advanced = true
-		picker.SetColor(screenColor.FillColor)
+		picker.SetColor(fileColor)
 		picker.Show()
 	})
 	colorControls := container.NewHBox(container.NewCenter(colorSwatch), colorButton)
-	fillRow := container.NewBorder(nil, nil, widget.NewLabel("Fill"), colorControls, fillSelect)
+	fileOptions.Add(container.NewBorder(nil, nil, nil, bgBrowse, bgPath))
+	fileOptions.Add(container.NewBorder(nil, nil, widget.NewLabel("Fill"), colorControls, fillSelect))
+
+	showPreview := func(tab *container.TabItem) {
+		for holder, owner := range map[*fyne.Container]*container.TabItem{
+			defaultPreview: defaultTab, abstractPreview: abstractTab, filePreview: fileTab,
+		} {
+			holder.Objects = nil
+			if owner == tab {
+				holder.Objects = []fyne.CanvasObject{preview}
+			}
+			holder.Refresh()
+		}
+		refreshPreview()
+	}
+	source.OnSelected = showPreview
+	designGrid.OnSelected = func(id widget.GridWrapItemID) {
+		design = id
+		refreshPreview()
+	}
+	fillSelect.OnChanged = func(string) {
+		refreshPreview()
+	}
+	bgPath.OnChanged = func(string) {
+		refreshPreview()
+	}
+	set.AddListener(func(fyne.Settings) {
+		designGrid.Refresh() // the designs follow the theme variant
+		refreshPreview()
+	})
+
+	designGrid.Select(design)
+	switch {
+	case current == "":
+		source.Select(defaultTab)
+	case IsBundledBackground(current):
+		source.Select(abstractTab)
+	default:
+		source.Select(fileTab)
+	}
+	showPreview(source.Selected())
 
 	applyButton := container.NewHBox(layout.NewSpacer(),
 		&widget.Button{Text: "Apply", Importance: widget.HighImportance, OnTapped: func() {
-			d.settings.setBackground(bgPath.Text)
-			d.settings.setBackgroundFill(fillSelect.Selected)
-			d.settings.setBackgroundColor(HexColor(screenColor.FillColor))
+			d.settings.setBackground(selected())
+			if source.Selected() == fileTab {
+				d.settings.setBackgroundFill(fillSelect.Selected)
+				d.settings.setBackgroundColor(HexColor(fileColor))
+			}
 		}})
 
-	return container.NewBorder(nil, applyButton, nil, nil,
-		container.NewBorder(
-			container.NewVBox(
-				container.NewBorder(nil, nil, nil, bgButtons, bgPath),
-				fillRow,
-			),
-			nil, nil, nil, preview,
-		))
+	return container.NewBorder(nil, applyButton, nil, nil, source)
 }
 
 // monitorSurround wraps the given screen image in a simple monitor-shaped frame:

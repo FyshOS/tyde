@@ -12,17 +12,22 @@ import (
 	"io"
 	"math"
 	"os"
+	"strings"
 	"sync"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/driver/software"
 	"fyne.io/fyne/v2/widget"
 	"github.com/FyshOS/backgrounds"
+	"github.com/FyshOS/backgrounds/abstract"
 	xdraw "golang.org/x/image/draw"
 
 	"fyshos.com/tyde"
 )
+
+const abstractPrefix = "abstract:"
 
 type background struct {
 	widget.BaseWidget
@@ -91,8 +96,31 @@ func loadWallpaper() fyne.CanvasObject {
 	}
 
 	set := fyne.CurrentApp().Settings()
-	src := backgrounds.Default()
-	return src.Load(set.Theme(), set.ThemeVariant())
+	return BundledBackground(path).Load(set.Theme(), set.ThemeVariant())
+}
+
+// abstractBackgroundKey returns the background setting that selects a.
+func abstractBackgroundKey(a *abstract.Abstract) string {
+	return abstractPrefix + strings.TrimPrefix(a.Name(), "Abstract ")
+}
+
+// BundledBackground returns the bundled wallpaper that the background setting
+// names: one of the abstract designs, or otherwise the FyshOS default.
+func BundledBackground(setting string) backgrounds.Background {
+	if strings.HasPrefix(setting, abstractPrefix) {
+		for _, a := range abstract.All() {
+			if abstractBackgroundKey(a) == setting {
+				return a
+			}
+		}
+	}
+	return backgrounds.Default()
+}
+
+// IsBundledBackground reports whether the background setting names a bundled
+// wallpaper instead of an image file.
+func IsBundledBackground(setting string) bool {
+	return setting == "" || strings.HasPrefix(setting, abstractPrefix)
 }
 
 // renderWallpaper rasterises the current wallpaper into an opaque RGBA image of
@@ -125,9 +153,12 @@ func renderWallpaper(w, h int) *image.RGBA {
 
 // wallpaperSource returns the decoded wallpaper, mirroring loadWallpaper.
 func wallpaperSource(set tyde.DeskSettings) (image.Image, string) {
-	if path := set.Background(); path != "" {
-		if img := decodeWallpaper("file:"+path, func() (io.ReadCloser, error) {
-			return os.Open(path)
+	path := set.Background()
+	if !IsBundledBackground(path) {
+		if img := cachedWallpaper("file:"+path, func() image.Image {
+			return decodeWallpaper(func() (io.ReadCloser, error) {
+				return os.Open(path)
+			})
 		}); img != nil {
 			return img, set.BackgroundFill()
 		}
@@ -138,15 +169,37 @@ func wallpaperSource(set tyde.DeskSettings) (image.Image, string) {
 		return nil, ""
 	}
 	s := app.Settings()
-	img, _ := backgrounds.Default().Load(s.Theme(), s.ThemeVariant()).(*canvas.Image)
+	img, _ := BundledBackground(path).Load(s.Theme(), s.ThemeVariant()).(*canvas.Image)
 	if img == nil || img.Resource == nil {
 		return nil, ""
 	}
 
 	res := img.Resource
-	return decodeWallpaper("res:"+res.Name(), func() (io.ReadCloser, error) {
-		return io.NopCloser(bytes.NewReader(res.Content())), nil
+	return cachedWallpaper("res:"+res.Name(), func() image.Image {
+		if raster := decodeWallpaper(func() (io.ReadCloser, error) {
+			return io.NopCloser(bytes.NewReader(res.Content())), nil
+		}); raster != nil {
+			return raster
+		}
+		return rasteriseWallpaper(img) // a vector design
 	}), "Fill"
+}
+
+// rasteriseWallpaper paints a bundled vector wallpaper at the size of the
+// primary screen, so it can be scaled down like a decoded image file.
+func rasteriseWallpaper(img *canvas.Image) image.Image {
+	w, h := 1920, 1080
+	if inst := tyde.Instance(); inst != nil && inst.Screens() != nil {
+		if primary := inst.Screens().Primary(); primary != nil && primary.Width > 0 && primary.Height > 0 {
+			w, h = primary.Width, primary.Height
+		}
+	}
+
+	c := software.NewCanvas()
+	c.SetContent(img)
+	c.SetScale(1.0)
+	c.Resize(fyne.NewSize(float32(w), float32(h)))
+	return c.Capture()
 }
 
 // wallpaperCache holds the most recently decoded wallpaper.
@@ -156,15 +209,27 @@ var wallpaperCache struct {
 	img image.Image
 }
 
-// decodeWallpaper decodes the image from open(), caching the result under key.
-// Returns nil if it cannot be read or decoded.
-func decodeWallpaper(key string, open func() (io.ReadCloser, error)) image.Image {
+// cachedWallpaper returns the image from load(), caching the result under key.
+// Returns nil if it cannot be loaded.
+func cachedWallpaper(key string, load func() image.Image) image.Image {
 	wallpaperCache.Lock()
 	defer wallpaperCache.Unlock()
 	if wallpaperCache.key == key && wallpaperCache.img != nil {
 		return wallpaperCache.img
 	}
 
+	img := load()
+	if img == nil {
+		return nil
+	}
+
+	wallpaperCache.key, wallpaperCache.img = key, img
+	return img
+}
+
+// decodeWallpaper decodes the image from open(), returning nil if it cannot be
+// read or decoded.
+func decodeWallpaper(open func() (io.ReadCloser, error)) image.Image {
 	r, err := open()
 	if err != nil {
 		return nil
@@ -174,8 +239,6 @@ func decodeWallpaper(key string, open func() (io.ReadCloser, error)) image.Image
 	if err != nil {
 		return nil
 	}
-
-	wallpaperCache.key, wallpaperCache.img = key, img
 	return img
 }
 
