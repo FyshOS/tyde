@@ -320,7 +320,7 @@ func (w *welcome) setBody(o fyne.CanvasObject) {
 }
 
 func (w *welcome) openAppearance() {
-	w.showScreen("Customize Appearance", w.sui.loadAppearanceScreen())
+	w.showScreen("Customize Appearance", container.NewVScroll(w.sui.loadAppearanceScreen()))
 }
 
 // openAI shows the AI assistant setup screen, letting the user enable the

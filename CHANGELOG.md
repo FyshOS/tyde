@@ -3,6 +3,42 @@
 This file lists the main changes with each version of the Tyde (previously FyneDesk) project.
 More detailed release notes can be found on the [releases page](https://github.com/FyshOS/tyde/releases).
 
+## 0.5.2 - 21 December 2026
+
+### Added
+
+* System monitor widgets in the bar showing CPU, RAM and network graphs
+* Setting to disable the optional flashy effects
+* Move a window to another desktop by switching desktop while dragging it
+
+### Changed
+
+* Abstract wallpaper options are back alongside the beach default
+* Icon theme setting restored in the settings
+* Desktop files update automatically when the Desktop folder changes
+* Performance improvements across the desktop
+
+### Fixed
+
+* Windows with transparency in their content were drawn incorrectly
+* Minimised windows could be lost on (re)start
+* Pinning an app could pick the wrong application (#293)
+* Bar icon lookup did not respect the icon theme
+* Screensaver unlock fix for Arch Linux
+
+
+## 0.5.1 - 4 December 2026
+
+### Changed
+
+* Only build the X11 desktop, removing the Wayland build dependency
+
+### Fixed
+
+* Update manager did not always work on a new install
+* Screensaver bug fixes
+
+
 ## 0.5 - 22 November 2026
 
 **Renamed to Tyde!**
