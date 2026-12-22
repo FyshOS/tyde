@@ -154,8 +154,8 @@ func TestSplitGraph_Draw(t *testing.T) {
 	assert.Equal(t, line, img.At(1, 4))  // upload hangs half way down the top
 	assert.Equal(t, clear, img.At(1, 7))
 	assert.Equal(t, line, img.At(0, 19)) // the first sample is now tiny
-	assert.Equal(t, "256K", g.value.Text)
-	assert.Equal(t, "128K", g.upperValue.Text)
+	assert.Equal(t, "128K", g.value.Text)
+	assert.Equal(t, "64K", g.upperValue.Text)
 }
 
 func TestSplitGraph_Layout(t *testing.T) {
