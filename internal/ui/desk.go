@@ -5,6 +5,7 @@ import (
 	"image/color"
 	"image/draw"
 	"math"
+	"os"
 	"os/exec"
 	"strconv"
 	"time"
@@ -20,6 +21,7 @@ import (
 
 	"fyshos.com/tyde"
 	"fyshos.com/tyde/internal/notify"
+	"fyshos.com/tyde/modules/rpc"
 	wmtheme "fyshos.com/tyde/theme"
 	"fyshos.com/tyde/wm"
 )
@@ -1259,6 +1261,13 @@ func (l *desktop) screenCompositors() []ScreenCompositors {
 // If run during CI for testing it will return an in-memory window using the
 // fyne/test package.
 func NewEmbeddedDesktop(app fyne.App, icons appie.Provider) tyde.Desktop {
+	// An embedded desktop is a window on someone else's display, so it serves
+	// commands on a socket of its own. Setting it in the environment for any
+	// child processes.
+	if os.Getenv(rpc.SocketEnv) == "" {
+		_ = os.Setenv(rpc.SocketEnv, rpc.EmbeddedSocketPath())
+	}
+
 	wm := &embededWM{}
 	desk := newDesktop(app, wm, icons)
 	desk.run = desk.runEmbed

@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"fyne.io/fyne/v2"
 
@@ -171,13 +172,54 @@ var rpcMeta = tyde.ModuleMetadata{
 	NewInstance: newRPC,
 }
 
-// SocketPath returns the Unix socket path used for RPC communication.
+// SocketEnv names the environment variable that points an RPC client to specific socket.
+const SocketEnv = "TYDE_SOCKET"
+
+// SocketPath returns the Unix socket path used for RPC communication. Each
+// desktop serves on a socket named for the X display it manages.
 func SocketPath() string {
-	dir := os.Getenv("XDG_RUNTIME_DIR")
-	if dir != "" {
-		return filepath.Join(dir, "tyde.sock")
+	if path := os.Getenv(SocketEnv); path != "" {
+		return path
 	}
-	return "/tmp/tyde-" + strconv.Itoa(os.Getuid()) + ".sock"
+	return socketPath("")
+}
+
+// EmbeddedSocketPath is where a desktop embedded in a window serves.
+func EmbeddedSocketPath() string {
+	return socketPath("-embedded")
+}
+
+func socketPath(suffix string) string {
+	name := displayName() + suffix + ".sock"
+	if dir := os.Getenv("XDG_RUNTIME_DIR"); dir != "" {
+		return filepath.Join(dir, "tyde"+name)
+	}
+	return "/tmp/tyde-" + strconv.Itoa(os.Getuid()) + name
+}
+
+// displayName reduces $DISPLAY to a socket name part: ":0" and ":0.0" give
+// "-0", "host:10.0" gives "-host-10", and no display at all gives "".
+func displayName() string {
+	display := os.Getenv("DISPLAY")
+	host, number, ok := strings.Cut(display, ":")
+	if !ok {
+		return ""
+	}
+	number, _, _ = strings.Cut(number, ".") // the screen is part of the same desktop
+
+	name := ""
+	for _, part := range []string{host, number} {
+		part = strings.Map(func(r rune) rune {
+			if r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' {
+				return r
+			}
+			return '-'
+		}, part)
+		if part != "" {
+			name += "-" + part
+		}
+	}
+	return name
 }
 
 type rpcModule struct {
@@ -192,7 +234,6 @@ func (r *rpcModule) Destroy() {
 	if r.listener != nil {
 		r.listener.Close()
 	}
-	os.Remove(SocketPath())
 }
 
 // Service is the RPC service exposed over the Unix socket.
@@ -221,7 +262,15 @@ func (s *Service) ListCommands(_ string, reply *[]tyde.Command) error {
 
 func newRPC() tyde.Module {
 	sock := SocketPath()
-	os.Remove(sock) // clean up stale socket
+
+	// Desktops on different displays have sockets of their own, but should two
+	// ever want the same one, the newcomer must not take it from the running desktop.
+	if conn, err := net.DialTimeout("unix", sock, time.Second); err == nil {
+		conn.Close()
+		log.Println("RPC: " + sock + " is served by another tyde, leaving it alone")
+		return &rpcModule{}
+	}
+	os.Remove(sock) // nothing answers: clean up a stale socket
 
 	mod := &rpcModule{}
 	srv := rpc.NewServer()

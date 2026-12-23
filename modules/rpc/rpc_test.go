@@ -1,6 +1,7 @@
 package rpc
 
 import (
+	"net"
 	"net/rpc"
 	"os"
 	"strconv"
@@ -18,14 +19,42 @@ import (
 )
 
 func TestSocketPath_XDGRuntime(t *testing.T) {
+	t.Setenv(SocketEnv, "")
 	t.Setenv("XDG_RUNTIME_DIR", "/run/user/1000")
-	assert.Equal(t, "/run/user/1000/tyde.sock", SocketPath())
+
+	for display, want := range map[string]string{
+		":0":             "/run/user/1000/tyde-0.sock",
+		":0.0":           "/run/user/1000/tyde-0.sock", // a screen of the same desktop
+		":23":            "/run/user/1000/tyde-23.sock",
+		"localhost:10.0": "/run/user/1000/tyde-localhost-10.sock",
+		"../../etc/x:1":  "/run/user/1000/tyde-------etc-x-1.sock", // never escapes the directory
+		"":               "/run/user/1000/tyde.sock",
+	} {
+		t.Setenv("DISPLAY", display)
+		assert.Equal(t, want, SocketPath(), "DISPLAY=%q", display)
+	}
 }
 
 func TestSocketPath_Fallback(t *testing.T) {
+	t.Setenv(SocketEnv, "")
 	t.Setenv("XDG_RUNTIME_DIR", "")
-	expected := "/tmp/tyde-" + strconv.Itoa(os.Getuid()) + ".sock"
+	t.Setenv("DISPLAY", ":0")
+	expected := "/tmp/tyde-" + strconv.Itoa(os.Getuid()) + "-0.sock"
 	assert.Equal(t, expected, SocketPath())
+}
+
+// TestSocketPath_Directed checks a client can be pointed at a chosen desktop,
+// and that an embedded desktop keeps clear of the one managing its display.
+func TestSocketPath_Directed(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", "/run/user/1000")
+	t.Setenv("DISPLAY", ":0")
+
+	t.Setenv(SocketEnv, "")
+	assert.Equal(t, "/run/user/1000/tyde-0-embedded.sock", EmbeddedSocketPath())
+	assert.NotEqual(t, SocketPath(), EmbeddedSocketPath())
+
+	t.Setenv(SocketEnv, "/tmp/test/tyde.sock")
+	assert.Equal(t, "/tmp/test/tyde.sock", SocketPath())
 }
 
 func TestRPCModule_Metadata(t *testing.T) {
@@ -208,6 +237,7 @@ func TestRun_Builtin(t *testing.T) {
 // to survive the wire.
 func TestSocket_ListCommands(t *testing.T) {
 	t.Setenv("XDG_RUNTIME_DIR", t.TempDir()) // never touch the live session's socket
+	t.Setenv(SocketEnv, "")
 	tyde.SetInstance(newDeskWithModules([]tyde.Module{
 		&fakeCommandModule{fakeSuggestModule: fakeSuggestModule{name: "Brightness"}},
 	}))
@@ -321,4 +351,40 @@ func TestRun_Fathom_NoAssistant(t *testing.T) {
 
 	_, err := Run("fathom")
 	assert.EqualError(t, err, "fathom: the AI assistant module is not enabled")
+}
+
+// TestSocket_SecondInstanceLeavesFirst checks a second desktop started in the
+// same session (a nested or embedded one) neither takes over the socket the
+// first is serving nor removes it on the way out, and that a stale socket left
+// by a desktop that died is still replaced.
+func TestSocket_SecondInstanceLeavesFirst(t *testing.T) {
+	t.Setenv("XDG_RUNTIME_DIR", t.TempDir()) // never touch the live session's socket
+	t.Setenv(SocketEnv, "")
+	tyde.SetInstance(newDeskWithModules(nil))
+	t.Cleanup(func() { tyde.SetInstance(nil) })
+
+	reachable := func() bool {
+		client, err := rpc.Dial("unix", SocketPath())
+		if err != nil {
+			return false
+		}
+		defer client.Close()
+		var reply []tyde.Command
+		return client.Call("Service.ListCommands", "", &reply) == nil
+	}
+
+	first := newRPC()
+	second := newRPC()
+	assert.Nil(t, second.(*rpcModule).listener, "second instance took the socket")
+	second.Destroy()
+	assert.True(t, reachable(), "first instance unreachable after the second came and went")
+
+	// A desktop that died leaves its socket file with nothing behind it.
+	first.(*rpcModule).listener.(*net.UnixListener).SetUnlinkOnClose(false)
+	first.Destroy()
+	assert.False(t, reachable())
+
+	third := newRPC()
+	t.Cleanup(third.Destroy)
+	assert.True(t, reachable(), "stale socket was not replaced")
 }

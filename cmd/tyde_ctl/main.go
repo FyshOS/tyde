@@ -89,5 +89,8 @@ Examples:
 Built-in commands:
   list     Show the commands this desktop offers, with their arguments
   help     Show this help message
+
+tyde_ctl talks to the desktop managing its DISPLAY. Set TYDE_SOCKET to the path
+of another desktop's socket to direct it there instead.
 `)
 }
