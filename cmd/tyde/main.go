@@ -3,6 +3,7 @@ package main
 import (
 	_ "fyshos.com/tyde/modules/ai"
 	_ "fyshos.com/tyde/modules/christmas"
+	_ "fyshos.com/tyde/modules/clipboard"
 	_ "fyshos.com/tyde/modules/desktops"
 	_ "fyshos.com/tyde/modules/emoji"
 	_ "fyshos.com/tyde/modules/esheep"

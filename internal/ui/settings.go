@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"fyshos.com/tyde"
+	"fyshos.com/tyde/modules/clipboard"
 	"fyshos.com/tyde/modules/keyboard"
 	"fyshos.com/tyde/modules/status"
 	wmTheme "fyshos.com/tyde/theme"
@@ -207,6 +208,7 @@ func (d *deskSettings) setModuleNames(names []string) {
 	newModuleNames := strings.Join(names, "|")
 	d.moduleNames = names
 	fyne.CurrentApp().Preferences().SetString("modulenames", newModuleNames)
+	fyne.CurrentApp().Preferences().SetStringList("modulesdisabled", missingFrom(defaultModuleNames(), names))
 	d.apply()
 }
 
@@ -269,6 +271,65 @@ func (d *deskSettings) setComputerType(kind string) {
 	wmTheme.SetTouchScreen(kind == tyde.ComputerTablet)
 
 	d.setModuleNames(modulesForComputer(kind, d.moduleNames)) // applies the change
+}
+
+// defaultModuleNames lists the modules that are enabled unless the user says otherwise.
+func defaultModuleNames() []string {
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" { // testing
+		return []string{"Sound", "Launcher: Calculate", "Launcher: Convert units", "Launcher: Large Type",
+			"Launcher: Open URLs", "Launcher: QR Codes", "Launcher: Web Search", "Network", "Spaces",
+			"Terminal Overlay", "Desktop Files", "Remote Control"}
+	}
+
+	return []string{"Sound", clipboard.ModuleName, "Emoji Picker", "Launcher: Calculate", "Launcher: Convert units",
+		"Launcher: Large Type", "Launcher: Open URLs", "Launcher: QR Codes", "Launcher: Web Search", "Network",
+		"Spaces", "SystemTray", "Terminal Overlay", "Desktop Files", "Remote Control", "Updates"}
+}
+
+// loadModuleNames reads the enabled modules. Alongside that list is kept the
+// list of default modules the user has turned off ("modulesdisabled"), which is
+// what tells a module they chose to do without from one that became a default
+// after their list was saved: the latter is in neither list, and is turned on.
+func (d *deskSettings) loadModuleNames() {
+	prefs := fyne.CurrentApp().Preferences()
+	defaults := defaultModuleNames()
+
+	d.moduleNames = nil
+	if saved := prefs.StringWithFallback("modulenames", strings.Join(defaults, "|")); saved != "" {
+		d.moduleNames = strings.Split(saved, "|")
+	}
+
+	disabled := prefs.StringList("modulesdisabled")
+	if len(disabled) == 0 {
+		// Settings from before the disabled list was kept: every default that is
+		// missing was the user's choice, apart from the one added at the same time.
+		disabled = missingFrom(missingFrom(defaults, d.moduleNames), []string{clipboard.ModuleName})
+	}
+
+	added := missingFrom(missingFrom(defaults, d.moduleNames), disabled)
+	if len(added) > 0 {
+		d.moduleNames = append(d.moduleNames, added...)
+		prefs.SetString("modulenames", strings.Join(d.moduleNames, "|"))
+	}
+	prefs.SetStringList("modulesdisabled", disabled)
+}
+
+// missingFrom returns the names that do not appear in list.
+func missingFrom(names, list []string) []string {
+	var out []string
+	for _, name := range names {
+		found := false
+		for _, item := range list {
+			if item == name {
+				found = true
+				break
+			}
+		}
+		if !found {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 // modulesForComputer returns the enabled module list adjusted for the type of computer.
@@ -361,14 +422,7 @@ func (d *deskSettings) load() {
 
 	d.launcherDisableTaskbar = fyne.CurrentApp().Preferences().Bool("launcherdisabletaskbar")
 
-	defaultModules := "Sound|Emoji Picker|Launcher: Calculate|Launcher: Convert units|Launcher: Large Type|Launcher: Open URLs|Launcher: QR Codes|Launcher: Web Search|Network|Spaces|SystemTray|Terminal Overlay|Desktop Files|Remote Control|Updates"
-	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" { // testing
-		defaultModules = "Sound|Launcher: Calculate|Launcher: Convert units|Launcher: Large Type|Launcher: Open URLs|Launcher: QR Codes|Launcher: Web Search|Network|Spaces|Terminal Overlay|Desktop Files|Remote Control"
-	}
-	moduleNames := fyne.CurrentApp().Preferences().StringWithFallback("modulenames", defaultModules)
-	if moduleNames != "" {
-		d.moduleNames = strings.Split(moduleNames, "|")
-	}
+	d.loadModuleNames()
 	d.modifier = fyne.KeyModifier(fyne.CurrentApp().Preferences().IntWithFallback("keyboardmodifier", int(fyne.KeyModifierSuper)))
 	d.narrowPanel = fyne.CurrentApp().Preferences().BoolWithFallback("narrowpanel", true)
 	d.noShadows = fyne.CurrentApp().Preferences().Bool("disablewindowshadows")

@@ -3,6 +3,19 @@
 This file lists the main changes with each version of the Tyde (previously FyneDesk) project.
 More detailed release notes can be found on the [releases page](https://github.com/FyshOS/tyde/releases).
 
+## Ongoing
+
+### Added
+
+* Clipboard module that tracks copy/paste buffer across app closures
+
+### Changed
+
+
+### Fixed
+
+
+
 ## 0.5.2 - 21 December 2026
 
 ### Added
