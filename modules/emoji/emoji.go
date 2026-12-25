@@ -1,12 +1,12 @@
 // Package emoji adds an emoji picker to Tyde: a grouped grid of emoji, where
-// picking one copies it to the clipboard ready to paste. It is reachable four
+// picking one pastes it into the window you were working in (and leaves it on
+// the clipboard). It is reachable four
 // ways - the Super+. keyboard shortcut, an "emoji" entry in the app launcher, an
 // icon in the widget panel, and the Emoji Picker application entry (which runs
 // "tyde_ctl emoji") - because which one feels natural depends entirely on
 // whether your hands are on the keyboard at the time.
 //
-// Typing the emoji straight into the window you came from, the way the Windows
-// and macOS pickers do, is drafted in insert.go but not currently wired in.
+// The emoji gets into the window by pasting.
 package emoji
 
 import (

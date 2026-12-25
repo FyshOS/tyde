@@ -10,6 +10,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"fyshos.com/tyde"
+	"fyshos.com/tyde/internal/modhelper"
 	wmTheme "fyshos.com/tyde/theme"
 )
 
@@ -53,6 +54,8 @@ type picker struct {
 	pages   *fyne.Container
 	status  *widget.Label
 
+	target tyde.Window // where a pick is pasted: what was in use when we opened
+
 	items []Emoji // what the grid is currently showing
 	page  string  // selected group, or recentPage
 	shown bool
@@ -76,6 +79,9 @@ func (p *picker) show() {
 		(float32(screen.Width)/scale-size.Width)/2,
 		(float32(screen.Height)/scale-size.Height)/2,
 	)
+
+	// Ask before the picker takes the keyboard focus for its search box.
+	p.target = modhelper.PasteTarget()
 
 	p.shown = true
 	desk.ShowOverlay(p.overlay, size, pos)
@@ -275,13 +281,22 @@ func (p *picker) setStatus(text string) {
 	p.status.SetText(text)
 }
 
-// pick delivers the emoji by copying it to the clipboard, then closes the
-// picker: with nothing typed for you, the next thing you want is your own
-// window back so you can paste.
+// pick delivers the emoji: it is copied to the clipboard, the picker closes and
+// the emoji is pasted into the window the picker was opened over. If there was
+// no such window, or the paste fails, it is on the clipboard all the same.
 func (p *picker) pick(e Emoji) {
 	fyne.CurrentApp().Clipboard().SetContent(e.Character)
 	p.remember(e)
 	p.hide()
+
+	if target := p.target; target != nil {
+		p.target = nil
+		go func() {
+			if err := modhelper.PasteInto(target); err != nil {
+				fyne.LogError("Could not paste the emoji", err)
+			}
+		}()
+	}
 }
 
 // recent reads the stored recents back into emoji, newest first. Characters that
