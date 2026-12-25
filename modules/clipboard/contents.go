@@ -10,8 +10,6 @@ import (
 const (
 	// maxItemSize is the largest single format of a copy that will be kept.
 	maxItemSize = 32 << 20
-	// maxTotalSize bounds everything kept for one copy, across all its formats.
-	maxTotalSize = 64 << 20
 
 	// secretHint is the target password managers add to a copy to ask that
 	// clipboard managers leave it alone, by giving it the value "secret".
@@ -30,26 +28,22 @@ type item struct {
 type contents struct {
 	order []xproto.Atom
 	items map[xproto.Atom]item
-	size  int
 }
 
 // add stores a format, replacing any earlier data for it. It reports false,
-// storing nothing, if that would take the copy over its size limits.
+// storing nothing, if the data is larger than will be kept.
 func (c *contents) add(target xproto.Atom, it item) bool {
-	old, replacing := c.items[target]
-	size := c.size - len(old.data) + len(it.data)
-	if len(it.data) > maxItemSize || size > maxTotalSize {
+	if len(it.data) > maxItemSize {
 		return false
 	}
 
 	if c.items == nil {
 		c.items = make(map[xproto.Atom]item)
 	}
-	if !replacing {
+	if _, replacing := c.items[target]; !replacing {
 		c.order = append(c.order, target)
 	}
 	c.items[target] = it
-	c.size = size
 	return true
 }
 
@@ -60,7 +54,7 @@ func (c *contents) empty() bool {
 // clone returns a copy that can be added to without changing the original.
 // The data itself is shared, it is never modified once stored.
 func (c *contents) clone() contents {
-	out := contents{order: append([]xproto.Atom(nil), c.order...), size: c.size}
+	out := contents{order: append([]xproto.Atom(nil), c.order...)}
 	if len(c.items) > 0 {
 		out.items = make(map[xproto.Atom]item, len(c.items))
 		for k, v := range c.items {

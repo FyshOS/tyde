@@ -3,6 +3,7 @@ package clipboard
 import (
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/BurntSushi/xgb"
@@ -28,7 +29,8 @@ const (
 // connection: collecting a copy means waiting on other applications, which
 // must never hold up the window manager.
 //
-// Everything but close is confined to the goroutine in run.
+// Its state is confined to the goroutine in run. The rest of the desktop sees
+// only entries, and asks for changes with choose and forget.
 type manager struct {
 	conn *xgb.Conn
 	win  xproto.Window
@@ -41,11 +43,19 @@ type manager struct {
 	events  chan xgb.Event
 	pending []xgb.Event // events that arrived while waiting for a particular one
 
+	cmds    chan func()   // requests from the rest of the desktop, see do
+	stopped chan struct{} // closed when run returns
+
 	saved    contents         // our copy of the clipboard
+	copies   history          // what was copied before, to choose from
+	current  *entry           // where saved is in that history, if it is
 	owned    bool             // whether we are the ones answering pastes
 	ownedAt  xproto.Timestamp // when we took the clipboard over
 	maxChunk int
 	sends    map[sendKey]*send
+
+	listLock sync.Mutex
+	listing  []Entry // what copies holds, for entries
 }
 
 // sendKey identifies a paste being delivered in pieces.
@@ -75,6 +85,8 @@ func newManager() (*manager, error) {
 	}
 
 	m.events = make(chan xgb.Event, 64)
+	m.cmds = make(chan func())
+	m.stopped = make(chan struct{})
 	go m.read()
 	return m, nil
 }
@@ -162,6 +174,8 @@ func (m *manager) read() {
 
 // run is the manager's event loop, returning once the connection has closed.
 func (m *manager) run() {
+	defer close(m.stopped)
+
 	// Whatever is on the clipboard as we start could be gone a moment later.
 	if owner, err := xproto.GetSelectionOwner(m.conn, m.clipboard).Reply(); err == nil &&
 		owner.Owner != xproto.WindowNone {
@@ -169,17 +183,22 @@ func (m *manager) run() {
 	}
 
 	for {
-		var ev xgb.Event
 		if len(m.pending) > 0 {
-			ev, m.pending = m.pending[0], m.pending[1:]
-		} else {
-			var ok bool
-			if ev, ok = <-m.events; !ok {
-				return
-			}
+			ev := m.pending[0]
+			m.pending = m.pending[1:]
+			m.handle(ev)
+			continue
 		}
 
-		m.handle(ev)
+		select {
+		case ev, ok := <-m.events:
+			if !ok {
+				return
+			}
+			m.handle(ev)
+		case cmd := <-m.cmds:
+			cmd()
+		}
 		m.expireSends()
 	}
 }
@@ -244,7 +263,7 @@ func (m *manager) ownerChanged(ev xfixes.SelectionNotifyEvent) {
 		// The clipboard was deliberately emptied, which is how some
 		// applications take back a copied password. Forget it as well.
 		m.owned = false
-		m.saved = contents{}
+		m.saved, m.current = contents{}, nil
 	default:
 		// The owner went away and took the clipboard with it, the very thing
 		// we are here for.
@@ -252,27 +271,108 @@ func (m *manager) ownerChanged(ev xfixes.SelectionNotifyEvent) {
 	}
 }
 
-// takeOver makes us the owner of the clipboard, to paste from our copy.
+// takeOver makes us the owner of the clipboard that its owner abandoned, to
+// paste from our copy.
 func (m *manager) takeOver(at xproto.Timestamp) {
 	if m.saved.empty() {
 		return
 	}
 
 	for _, t := range []xproto.Timestamp{at, xproto.TimeCurrentTime} {
-		xproto.SetSelectionOwner(m.conn, m.win, m.clipboard, t)
 		owner, err := xproto.GetSelectionOwner(m.conn, m.clipboard).Reply()
-		if err != nil {
-			return
-		}
-		if owner.Owner == m.win {
-			m.owned = true
-			m.ownedAt = t
-			return
-		}
-		if owner.Owner != xproto.WindowNone {
+		if err != nil || owner.Owner != xproto.WindowNone {
 			return // somebody copied something else in the meantime
 		}
+		if m.own(t) {
+			return
+		}
 	}
+}
+
+// own makes us the owner of the clipboard, whoever has it now.
+func (m *manager) own(at xproto.Timestamp) bool {
+	xproto.SetSelectionOwner(m.conn, m.win, m.clipboard, at)
+	owner, err := xproto.GetSelectionOwner(m.conn, m.clipboard).Reply()
+	if err != nil || owner.Owner != m.win {
+		return false
+	}
+
+	m.owned = true
+	m.ownedAt = at
+	return true
+}
+
+// do runs a function on the manager's goroutine, where its state can be used.
+// It reports false if the manager stopped before getting to it.
+func (m *manager) do(f func()) bool {
+	finished := make(chan struct{})
+	select {
+	case m.cmds <- func() { f(); close(finished) }:
+		<-finished
+		return true
+	case <-m.stopped:
+		return false
+	}
+}
+
+// entries lists the copies that can be chosen from, most recent first.
+func (m *manager) entries() []Entry {
+	m.listLock.Lock()
+	defer m.listLock.Unlock()
+	return append([]Entry(nil), m.listing...)
+}
+
+func (m *manager) publish() {
+	list := m.copies.list()
+	m.listLock.Lock()
+	m.listing = list
+	m.listLock.Unlock()
+}
+
+// choose puts an earlier copy back on the clipboard, reporting whether it is
+// there to be pasted. This waits for the manager, which may be busy collecting
+// a copy from an application, so is not for the UI thread.
+func (m *manager) choose(id uint64) bool {
+	chosen := false
+	m.do(func() {
+		e := m.copies.promote(id)
+		if e == nil {
+			return
+		}
+		m.saved, m.current = e.contents, e
+		m.publish()
+		chosen = m.own(xproto.TimeCurrentTime)
+	})
+	return chosen
+}
+
+// forget drops every copy we hold, the clipboard included if it is ours.
+func (m *manager) forget() {
+	m.do(func() {
+		m.copies = history{lastID: m.copies.lastID}
+		m.saved, m.current = contents{}, nil
+		m.publish()
+
+		if m.owned {
+			m.owned = false
+			xproto.SetSelectionOwner(m.conn, xproto.WindowNone, m.clipboard, xproto.TimeCurrentTime)
+		}
+	})
+}
+
+// remember puts what was just saved into the history. A full capture is more
+// of the copy that the eager one already recorded, not another copy.
+func (m *manager) remember(more bool) {
+	switch {
+	case m.saved.empty():
+		m.current = nil
+		return
+	case more && m.current != nil:
+		m.current.set(m.saved, m.name)
+	default:
+		m.current = m.copies.add(m.saved, m.name)
+	}
+	m.publish()
 }
 
 // capture takes a copy of the clipboard from its current owner.
@@ -298,7 +398,7 @@ func (m *manager) capture(want []xproto.Atom, eager bool) {
 	}
 	if secret {
 		if hint, ok := m.fetch(m.secret); ok && string(hint.data) == "secret" {
-			m.saved = contents{}
+			m.saved, m.current = contents{}, nil
 			return
 		}
 	}
@@ -320,6 +420,7 @@ func (m *manager) capture(want []xproto.Atom, eager bool) {
 		}
 	}
 	m.saved = fresh
+	m.remember(!eager)
 }
 
 // name returns the name of an atom, or "" if it is not a valid one.

@@ -14,28 +14,21 @@ func TestContents_Add(t *testing.T) {
 	assert.True(t, c.add(1, item{data: []byte("hello")}))
 	assert.True(t, c.add(2, item{data: []byte("hi")}))
 	assert.Equal(t, []xproto.Atom{1, 2}, c.order)
-	assert.Equal(t, 7, c.size)
 
-	// replacing keeps its place and corrects the size
+	// replacing keeps its place
 	assert.True(t, c.add(1, item{data: []byte("hey")}))
 	assert.Equal(t, []xproto.Atom{1, 2}, c.order)
-	assert.Equal(t, 5, c.size)
 	assert.Equal(t, "hey", string(c.items[1].data))
 }
 
-func TestContents_AddLimits(t *testing.T) {
+func TestContents_AddLimit(t *testing.T) {
 	var c contents
 	assert.False(t, c.add(1, item{data: make([]byte, maxItemSize+1)}))
 	assert.True(t, c.empty())
 
 	assert.True(t, c.add(1, item{data: make([]byte, maxItemSize)}))
-	assert.True(t, c.add(2, item{data: make([]byte, maxItemSize)}))
-	assert.False(t, c.add(3, item{data: []byte("x")}), "over the total")
-	assert.Equal(t, []xproto.Atom{1, 2}, c.order)
-
-	// replacing with something smaller makes room again
-	assert.True(t, c.add(2, item{data: []byte("y")}))
-	assert.True(t, c.add(3, item{data: []byte("x")}))
+	assert.False(t, c.add(1, item{data: make([]byte, maxItemSize+1)}))
+	assert.Len(t, c.items[1].data, maxItemSize, "what was there is kept")
 }
 
 func TestContents_Clone(t *testing.T) {
