@@ -20,6 +20,7 @@ import (
 	"fyne.io/fyne/v2/widget"
 
 	"fyshos.com/tyde"
+	"fyshos.com/tyde/modules/desktops"
 	wmtheme "fyshos.com/tyde/theme"
 )
 
@@ -86,6 +87,7 @@ type widgetPanel struct {
 	date            *widget.Label
 	rotated         *canvas.Image
 	modules, clocks *fyne.Container
+	topModules      *fyne.Container // module widgets shown under the date, see topModule
 	notifications   fyne.CanvasObject
 }
 
@@ -204,10 +206,11 @@ func (w *widgetPanel) CreateRenderer() fyne.WidgetRenderer {
 		canvas.NewRectangle(color.Transparent), // clear top edge for clocks
 		w.clocks,
 		w.date,
-		w.notifications,
 	}
 
+	w.topModules = container.NewVBox()
 	w.modules = container.NewVBox()
+	objects = append(objects, w.topModules, w.notifications)
 	objects = append(objects, layout.NewSpacer(), w.modules, w.account)
 	w.loadModules(w.desk.Modules())
 
@@ -264,9 +267,16 @@ func (w *widgetPanel) refreshAccountIcon() {
 
 func (w *widgetPanel) reloadModules(mods []tyde.Module) {
 	w.modules.Objects = nil
+	w.topModules.Objects = nil
 	w.loadModules(mods)
 	w.modules.Refresh()
+	w.topModules.Refresh()
 }
+
+// topModule names the module whose status area widget sits at the top of the
+// panel, under the date, as it is something you look at rather than reach for.
+// The others stack up from the bottom, above the account button.
+const topModule = desktops.ModuleName
 
 func (w *widgetPanel) loadModules(mods []tyde.Module) {
 	for _, m := range mods {
@@ -276,7 +286,11 @@ func (w *widgetPanel) loadModules(mods []tyde.Module) {
 				continue
 			}
 
-			w.modules.Objects = append(w.modules.Objects, wid)
+			into := w.modules
+			if m.Metadata().Name == topModule {
+				into = w.topModules
+			}
+			into.Objects = append(into.Objects, wid)
 		}
 	}
 }

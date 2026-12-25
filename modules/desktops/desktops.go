@@ -112,7 +112,7 @@ func (d *desktops) StatusAreaWidget() fyne.CanvasObject {
 	reveal.Importance = widget.LowImportance
 
 	pager := container.NewStack(d.gui.buttons, d.gui.wins, d.gui.labels)
-	return container.NewVBox(reveal, pager)
+	return container.NewVBox(pager, reveal)
 }
 
 func (d *desktops) setDesktop(id int) {
