@@ -88,6 +88,7 @@ type widgetPanel struct {
 	rotated         *canvas.Image
 	modules, clocks *fyne.Container
 	topModules      *fyne.Container // module widgets shown under the date, see topModule
+	render          *widgetRenderer // kept to lay the panel out again, see reloadModules
 	notifications   fyne.CanvasObject
 }
 
@@ -214,12 +215,13 @@ func (w *widgetPanel) CreateRenderer() fyne.WidgetRenderer {
 	objects = append(objects, layout.NewSpacer(), w.modules, w.account)
 	w.loadModules(w.desk.Modules())
 
-	return &widgetRenderer{
+	w.render = &widgetRenderer{
 		panel:   w,
 		bg:      bg,
 		layout:  layout.NewVBoxLayout(),
 		objects: objects,
 	}
+	return w.render
 }
 
 func (w *widgetPanel) MinSize() fyne.Size {
@@ -269,6 +271,13 @@ func (w *widgetPanel) reloadModules(mods []tyde.Module) {
 	w.modules.Objects = nil
 	w.topModules.Objects = nil
 	w.loadModules(mods)
+
+	// The new widgets need different room to the ones they replace, which
+	// moves everything else in the panel. Refreshing only redraws the two
+	// stacks at the size they already had.
+	if w.render != nil {
+		w.render.Layout(w.Size())
+	}
 	w.modules.Refresh()
 	w.topModules.Refresh()
 }
