@@ -33,13 +33,22 @@ func SettingsContent() fyne.CanvasObject {
 
 	body := container.NewStack()
 
+	// The Local AI panel grows and shrinks as its server status changes, so it
+	// needs the whole column laid out again to move what sits below it.
+	var root *fyne.Container
+	relayout := func() {
+		if root != nil {
+			root.Refresh()
+		}
+	}
+
 	var rebuild func()
 	rebuild = func() {
 		switch provider.Selected {
 		case ProviderOpenAI:
 			body.Objects = []fyne.CanvasObject{cloudSettings(p, ProviderOpenAI, prefOpenAIKey)}
 		case ProviderLocal:
-			body.Objects = []fyne.CanvasObject{localSettings(p, rebuild)}
+			body.Objects = []fyne.CanvasObject{localSettings(p, rebuild, relayout)}
 		default:
 			body.Objects = []fyne.CanvasObject{cloudSettings(p, ProviderClaude, prefClaudeKey)}
 		}
@@ -59,13 +68,14 @@ func SettingsContent() fyne.CanvasObject {
 
 	// Tool use is a property of the assistant rather than of a provider, so it
 	// sits below the provider's own setup and survives switching between them.
-	tools := widget.NewCheck("Allow Fathom to run desktop commands", func(on bool) {
+	tools := widget.NewCheck("Allow AI assistant to run desktop commands", func(on bool) {
 		p.SetBool(prefTools, on)
 	})
 	tools.SetChecked(p.BoolWithFallback(prefTools, true))
 
 	head := widget.NewForm(widget.NewFormItem("Provider", provider))
-	return container.NewVBox(head, body, tools)
+	root = container.NewVBox(head, body, tools)
+	return root
 }
 
 // cloudSettings builds the API-key + model form for a cloud provider. Both the
@@ -93,13 +103,9 @@ func cloudSettings(p fyne.Preferences, provider, keyPref string) fyne.CanvasObje
 }
 
 // localSettings builds the Local AI panel. rebuild swaps the panel between managed
-// vs configuration when the managed option is toggled.
-func localSettings(p fyne.Preferences, rebuild func()) fyne.CanvasObject {
-	model := widget.NewEntry()
-	model.SetText(p.String(prefLocalModel))
-	model.SetPlaceHolder(defaultLocalModel())
-	model.OnChanged = func(s string) { p.SetString(prefLocalModel, s) }
-
+// vs configuration when the managed option is toggled; relayout is called when
+// the panel's live status changes its height.
+func localSettings(p fyne.Preferences, rebuild, relayout func()) fyne.CanvasObject {
 	status := widget.NewLabel("")
 	status.Wrapping = fyne.TextWrapWord
 
@@ -107,17 +113,10 @@ func localSettings(p fyne.Preferences, rebuild func()) fyne.CanvasObject {
 	managed.SetChecked(kronkManaged())
 	managed.OnChanged = func(on bool) {
 		p.SetBool(prefLocalManaged, on)
-		if on {
-			serverMgr.ensure()
-		} else {
-			// Hand the server back to the user: stop the one we started, as from
-			// here on tyde issues no kronk commands.
-			serverMgr.stop()
-		}
+		// Starts the server, or stops the one tyde runs and hands the job back
+		// to the user.
+		serverMgr.ensure()
 		rebuild()
-	}
-	if !kronkAvailable() {
-		managed.Disable() // nothing to manage with
 	}
 
 	reasoning := widget.NewCheck("Reasoning by default: slower, but more accurate", nil)
@@ -125,13 +124,40 @@ func localSettings(p fyne.Preferences, rebuild func()) fyne.CanvasObject {
 	reasoning.OnChanged = func(on bool) { p.SetBool(prefLocalThinking, on) }
 
 	if kronkManaged() {
-		// Managed server: tyde knows the address, so the user only picks a model.
-		test := probeButton(func() string { return kronkEndpoint }, model, status)
+		// Managed server: tyde knows the address, so the user only picks a
+		// model - from those already downloaded, or any other by name - and
+		// the live panel walks them through getting it ready.
+		model := widget.NewSelectEntry(nil)
+		model.SetText(p.String(prefLocalModel))
+		model.SetPlaceHolder(defaultLocalModel())
+		chosen := func() string {
+			if m := strings.TrimSpace(model.Text); m != "" {
+				return m
+			}
+			return defaultLocalModel()
+		}
+
+		live := newKronkPanel(chosen, model.SetOptions, relayout)
+		model.OnChanged = func(s string) {
+			p.SetString(prefLocalModel, s)
+			live.refreshModel()
+		}
+
 		return container.NewVBox(
 			managed,
 			widget.NewForm(widget.NewFormItem("Model", model)),
-			reasoning, test, status,
+			live, reasoning,
 		)
+	}
+
+	model := widget.NewEntry()
+	model.SetText(p.String(prefLocalModel))
+	model.SetPlaceHolder(defaultLocalModel())
+	model.OnChanged = func(s string) { p.SetString(prefLocalModel, s) }
+
+	if !kronkAvailable() {
+		managed.Disable() // nothing to manage with
+		status.SetText(noKronkHelp)
 	}
 
 	// User-run server: needs an address.
@@ -160,6 +186,9 @@ func localSettings(p fyne.Preferences, rebuild func()) fyne.CanvasObject {
 // managedLabel offers tyde running the local server itself, when kronk is there
 // to run it with.
 const managedLabel = "Automatically manage with Kronk"
+
+// noKronkHelp explains the greyed-out option to someone without kronk.
+const noKronkHelp = "Kronk isn't installed, so run a local server yourself (such as Ollama) and enter its address above."
 
 // Test-connection outcome marks. A pass needs no words, so it is just the tick
 // beside the button; a failure adds the reason below.

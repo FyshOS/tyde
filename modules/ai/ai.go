@@ -95,6 +95,7 @@ const (
 const (
 	kronkEndpoint  = "http://localhost:11435/v1"
 	kronkModel     = "unsloth/Qwen3-0.6B-Q8_0"
+	kronkModelSize = "about 0.6 GB" // of kronkModel, to warn of before downloading it
 	ollamaEndpoint = "http://localhost:11434/v1"
 	ollamaModel    = "llama3.2"
 )
@@ -406,7 +407,11 @@ func (c config) newLLM() (llms.Model, error) {
 			return nil, err
 		}
 		// Wrap so a server that isn't up / crashed gives an actionable error.
-		return localModel{Model: llm}, nil
+		lm := localModel{Model: llm}
+		if kronkManaged() {
+			lm.managed = c.modelName()
+		}
+		return lm, nil
 	default:
 		return anthropic.New(anthropic.WithToken(c.key), anthropic.WithModel(c.modelName()))
 	}

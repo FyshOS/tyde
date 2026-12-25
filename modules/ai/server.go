@@ -4,9 +4,9 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -15,20 +15,15 @@ import (
 	"runtime/debug"
 	"strconv"
 	"strings"
-	"sync"
-	"syscall"
-	"time"
 
 	"fyne.io/fyne/v2"
 	"github.com/tmc/langchaingo/llms"
 )
 
-// server.go lets tyde run a local model server for the user. When Local AI is
-// selected and the kronk binary is installed, tyde starts "kronk server" itself
-// if nothing is already listening, and stops it when the assistant is
-// deactivated - so a beginner with kronk installed gets a working local AI with
-// no server to set up or babysit. Without kronk the user runs their own server
-// (e.g. ollama) and the settings panel helps them point at it.
+// server.go holds what Local AI needs of any local server. When the kronk
+// binary is installed tyde runs the server itself (see kronk.go); without it
+// the user runs their own (e.g. ollama) and the settings panel helps them
+// point at it.
 
 // kronkBinaryName is the model-server binary tyde can manage on the user's behalf.
 const kronkBinaryName = "kronk"
@@ -56,92 +51,6 @@ func endpointHost(endpoint string) string {
 		return ""
 	}
 	return u.Host
-}
-
-// endpointReachable reports whether a server is already listening at the
-// endpoint's host:port. A quick TCP dial avoids a full HTTP round-trip.
-func endpointReachable(endpoint string) bool {
-	host := endpointHost(endpoint)
-	if host == "" {
-		return false
-	}
-	conn, err := net.DialTimeout("tcp", host, 500*time.Millisecond)
-	if err != nil {
-		return false
-	}
-	_ = conn.Close()
-	return true
-}
-
-// serverManager owns the single kronk server process tyde may start. All access
-// is serialised; the process is put in its own group so it (and any children)
-// can be torn down as a unit.
-type serverManager struct {
-	mu  sync.Mutex
-	cmd *exec.Cmd // the server we started, or nil
-}
-
-var serverMgr serverManager
-
-// ensure starts the managed kronk server if it makes sense to: kronk is
-// installed and nothing already answers on its (fixed, known) port. There is no
-// URL to configure - tyde owns the server, so it owns the address. Returns
-// immediately; the probe and spawn run on a goroutine so callers (module load,
-// switching to Local) never block.
-func (m *serverManager) ensure() {
-	go m.ensureSync()
-}
-
-func (m *serverManager) ensureSync() {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	if m.cmd != nil {
-		return // we already run one
-	}
-	if !kronkManaged() {
-		return // nothing to launch; the user manages their own server
-	}
-	if endpointReachable(kronkEndpoint) {
-		return // a kronk server is already running - reuse it
-	}
-
-	host := endpointHost(kronkEndpoint)
-
-	// Left in tyde's process group (no Setpgid) so that if the whole session is
-	// torn down the server goes too. kronk runs inference in-process, so there
-	// are no child processes to sweep up separately.
-	cmd := exec.Command(kronkBinaryName, "server", "start", "--api-host", host)
-
-	// Capture the server's output so a startup or inference failure - which can
-	// take the whole process down (e.g. an incompatible llama.cpp library, or a
-	// model it can't load) - is diagnosable rather than silent.
-	logFile, _ := os.Create(kronkLogPath())
-	if logFile != nil {
-		cmd.Stdout, cmd.Stderr = logFile, logFile
-	}
-
-	if err := cmd.Start(); err != nil {
-		if logFile != nil {
-			_ = logFile.Close()
-		}
-		return
-	}
-	m.cmd = cmd
-
-	// Reap the process when it exits so it never lingers as a zombie, and drop
-	// our handle if it dies on its own.
-	go func() {
-		_ = cmd.Wait()
-		if logFile != nil {
-			_ = logFile.Close()
-		}
-		m.mu.Lock()
-		if m.cmd == cmd {
-			m.cmd = nil
-		}
-		m.mu.Unlock()
-	}()
 }
 
 // kronkLogPath is where the managed server's stdout/stderr is written, so a
@@ -189,20 +98,6 @@ func recoverAI(where string) {
 	}
 }
 
-// stop ends the managed server if tyde started one. A no-op when the user runs
-// their own server. Called when the assistant module is deactivated.
-func (m *serverManager) stop() {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	if m.cmd == nil || m.cmd.Process == nil {
-		return
-	}
-	// The child shares tyde's process group (no Setpgid), so signal it directly
-	// by pid - a group signal (negative pid) would target tyde itself too.
-	_ = m.cmd.Process.Signal(syscall.SIGTERM)
-	m.cmd = nil
-}
-
 // injectDoer wraps an HTTP client to add extra top-level fields to the outgoing
 // JSON chat request. langchaingo's OpenAI request struct is fixed, so this is
 // how we pass server-specific params it doesn't know about - notably
@@ -248,11 +143,55 @@ func (d injectDoer) Do(req *http.Request) (*http.Response, error) {
 // an actionable hint instead of a cryptic `Post "...": EOF`.
 type localModel struct {
 	llms.Model
+	managed string // the model to check for on tyde's own kronk server, or ""
 }
 
 func (m localModel) GenerateContent(ctx context.Context, messages []llms.MessageContent, options ...llms.CallOption) (*llms.ContentResponse, error) {
+	if m.managed != "" {
+		// Wait out a server that is still starting, and catch a model that was
+		// never downloaded, rather than failing with a transport error.
+		if err := serverMgr.requireModel(ctx, m.managed); err != nil {
+			return nil, err
+		}
+	}
 	resp, err := m.Model.GenerateContent(ctx, messages, options...)
-	return resp, localError(err)
+	if err != nil {
+		return resp, localError(err)
+	}
+	if emptyReply(resp) && ctx.Err() == nil {
+		// A local server reports a model that failed to run inside an otherwise
+		// successful stream, which arrives here as a reply with nothing in it.
+		// Saying nothing back would look like the question was ignored.
+		return nil, m.emptyError()
+	}
+	return resp, nil
+}
+
+// emptyReply reports whether the model neither said anything nor asked for a command.
+func emptyReply(resp *llms.ContentResponse) bool {
+	if resp == nil {
+		return true
+	}
+	for _, c := range resp.Choices {
+		if strings.TrimSpace(c.Content) != "" || len(c.ToolCalls) > 0 || c.FuncCall != nil {
+			return false
+		}
+	}
+	return true
+}
+
+// emptyError explains an empty reply, with the server's own account of what
+// went wrong when it is ours and its log can be read.
+func (m localModel) emptyError() error {
+	if m.managed == "" {
+		return errors.New("the local AI server sent back an empty reply - the model may have failed to run; check the server's log")
+	}
+	if reason := logLastError(kronkLogPath()); reason != "" {
+		return fmt.Errorf("the Kronk server couldn't run '%s': %s. If this happens with every model, kronk and its "+
+			"llama.cpp libraries may be out of step - updating kronk usually fixes it. Full log: %s",
+			m.managed, reason, kronkLogPath())
+	}
+	return fmt.Errorf("the Kronk server sent back an empty reply from '%s' - see %s for details", m.managed, kronkLogPath())
 }
 
 // localError rewrites a connection-level failure from a local server into a
@@ -274,8 +213,8 @@ func localError(err error) error {
 	if kronkManaged() {
 		// The most common cause we've seen: kronk segfaults loading a
 		// multimodal (vision) model's projection, taking the server down.
-		return fmt.Errorf("the local AI server isn't responding - it may still be starting, or it crashed "+
-			"loading the model. Vision/multimodal models can crash kronk; try a text-only model. See %s for details",
+		return fmt.Errorf("the Kronk server stopped responding - it may have crashed loading the model. "+
+			"Vision/multimodal models can crash kronk; try a text-only model. See %s for details",
 			kronkLogPath())
 	}
 	return fmt.Errorf("couldn't reach the local AI server - is it running at the Base URL in AI settings? (%w)", err)

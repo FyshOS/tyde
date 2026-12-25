@@ -23,7 +23,7 @@ func TestLocalSettingsManaged(t *testing.T) {
 	p.SetString(prefProvider, ProviderLocal)
 
 	p.SetBool(prefLocalManaged, true)
-	panel := localSettings(p, func() {})
+	panel := localSettings(p, func() {}, func() {})
 	if !hasCheck(panel, managedLabel) {
 		t.Errorf("managed panel is missing the %q option", managedLabel)
 	}
@@ -32,7 +32,7 @@ func TestLocalSettingsManaged(t *testing.T) {
 	}
 
 	p.SetBool(prefLocalManaged, false)
-	panel = localSettings(p, func() {})
+	panel = localSettings(p, func() {}, func() {})
 	if !hasCheck(panel, managedLabel) {
 		t.Errorf("user-run panel is missing the %q option", managedLabel)
 	}
