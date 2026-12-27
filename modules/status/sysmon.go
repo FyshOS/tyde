@@ -27,6 +27,9 @@ const (
 
 	sysMonitorTextSize = float32(9)
 
+	// sysMonitorBorder is the thickness of the lines drawn above and below each graph
+	sysMonitorBorder = float32(1)
+
 	// usage from which a sample is drawn in the warning and the error colour
 	sysMonitorHigh     = float32(0.75)
 	sysMonitorVeryHigh = float32(0.9)
@@ -181,7 +184,7 @@ type loadGraph struct {
 	levels bool                 // colour the high and very high samples
 	format func(float32) string // how the latest value is written
 
-	bg          *canvas.Rectangle
+	top, bottom *canvas.Rectangle // the lines that bound the graph
 	raster      *canvas.Raster
 	name, value *canvas.Text
 	upperValue  *canvas.Text // only in a split graph
@@ -190,7 +193,8 @@ type loadGraph struct {
 func newLoadGraph(name string) *loadGraph {
 	g := &loadGraph{max: 1, levels: true, format: formatPercent}
 	g.ExtendBaseWidget(g)
-	g.bg = canvas.NewRectangle(color.Transparent)
+	g.top = canvas.NewRectangle(color.Transparent)
+	g.bottom = canvas.NewRectangle(color.Transparent)
 	g.raster = canvas.NewRaster(g.draw)
 	g.name = canvas.NewText(name, color.Transparent)
 	g.name.TextSize = sysMonitorTextSize
@@ -246,8 +250,9 @@ func (g *loadGraph) Tapped(*fyne.PointEvent) {
 }
 
 func (g *loadGraph) applyTheme() {
-	g.bg.FillColor = theme.Color(theme.ColorNameInputBackground)
-	g.name.Color = theme.Color(theme.ColorNamePlaceHolder) // quieter than the values
+	g.top.FillColor = borderColor()
+	g.bottom.FillColor = borderColor()
+	g.name.Color = theme.Color(theme.ColorNameForeground)
 	g.value.Color = theme.Color(theme.ColorNameForeground)
 	if g.upperValue != nil {
 		g.upperValue.Color = theme.Color(theme.ColorNameForeground)
@@ -255,7 +260,7 @@ func (g *loadGraph) applyTheme() {
 }
 
 func (g *loadGraph) CreateRenderer() fyne.WidgetRenderer {
-	objects := []fyne.CanvasObject{g.bg, g.raster, g.name, g.value}
+	objects := []fyne.CanvasObject{g.top, g.bottom, g.raster, g.name, g.value}
 	if g.upperValue != nil {
 		objects = append(objects, g.upperValue)
 	}
@@ -368,47 +373,59 @@ func lineColor(name fyne.ThemeColorName) color.NRGBA {
 	return color.NRGBA{R: uint8(r >> 8), G: uint8(g >> 8), B: uint8(b >> 8), A: 0xff}
 }
 
-// loadGraphLayout fills the space with the background and graph and places the name
-// and value over them: sharing the top line in a wide cell, stacked in a box.
+// borderColor is the foreground faded, so the lines around a graph are quieter than its text.
+func borderColor() color.NRGBA {
+	col := lineColor(theme.ColorNameForeground)
+	col.A = 0x60
+	return col
+}
+
+// loadGraphLayout draws a line along the top and bottom with the graph filling the space
+// between them, and places the name and value over it: sharing the top line in a wide cell, stacked in a box.
 // The upper value of a split graph, if there is one, takes the top and moves the
 // name to the middle when stacked.
 type loadGraphLayout struct{}
 
 func (l *loadGraphLayout) Layout(objects []fyne.CanvasObject, size fyne.Size) {
-	objects[0].Resize(size)
-	objects[1].Resize(size)
+	line := fyne.NewSize(size.Width, sysMonitorBorder)
+	objects[0].Resize(line)
+	objects[1].Resize(line)
+	objects[1].Move(fyne.NewPos(0, size.Height-sysMonitorBorder))
+	objects[2].Move(fyne.NewPos(0, sysMonitorBorder))
+	objects[2].Resize(fyne.NewSize(size.Width, size.Height-sysMonitorBorder*2))
 
-	name, value := objects[2], objects[3]
+	name, value := objects[3], objects[4]
 	nameSize, valueSize := name.MinSize(), value.MinSize()
 	name.Resize(nameSize)
 	value.Resize(valueSize)
 	var upper fyne.CanvasObject
 	var upperSize fyne.Size
-	if len(objects) > 4 {
-		upper = objects[4]
+	if len(objects) > 5 {
+		upper = objects[5]
 		upperSize = upper.MinSize()
 		upper.Resize(upperSize)
 	}
 
 	inset := float32(2)
-	bottom := size.Height - valueSize.Height
+	top := sysMonitorBorder
+	bottom := size.Height - valueSize.Height - sysMonitorBorder
 	if size.Width >= size.Height*1.5 { // by shape, as fitting the text would flip with each value
-		name.Move(fyne.NewPos(inset, 0))
+		name.Move(fyne.NewPos(inset, top))
 		if upper == nil {
-			value.Move(fyne.NewPos(size.Width-valueSize.Width-inset, 0))
+			value.Move(fyne.NewPos(size.Width-valueSize.Width-inset, top))
 			return
 		}
-		upper.Move(fyne.NewPos(size.Width-upperSize.Width-inset, 0))
+		upper.Move(fyne.NewPos(size.Width-upperSize.Width-inset, top))
 		value.Move(fyne.NewPos(size.Width-valueSize.Width-inset, bottom))
 		return
 	}
 
 	value.Move(fyne.NewPos((size.Width-valueSize.Width)/2, bottom))
 	if upper == nil {
-		name.Move(fyne.NewPos((size.Width-nameSize.Width)/2, 0))
+		name.Move(fyne.NewPos((size.Width-nameSize.Width)/2, top))
 		return
 	}
-	upper.Move(fyne.NewPos((size.Width-upperSize.Width)/2, 0))
+	upper.Move(fyne.NewPos((size.Width-upperSize.Width)/2, top))
 	name.Move(fyne.NewPos((size.Width-nameSize.Width)/2, (size.Height-nameSize.Height)/2))
 }
 
