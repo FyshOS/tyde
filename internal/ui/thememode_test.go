@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"image/color"
 	"testing"
 
 	"fyne.io/fyne/v2"
@@ -43,7 +44,7 @@ func TestThemeModeChoice(t *testing.T) {
 // preview what they offer.
 func TestThemeModeTileSamplesItsVariant(t *testing.T) {
 	test.NewApp()
-	fyne.CurrentApp().Settings().SetTheme(theme.DefaultTheme()) // the test theme has no variants
+	fyne.CurrentApp().Settings().SetTheme(variantTestTheme{theme.DefaultTheme()})
 
 	light := newThemeModeTile(themeModeLight, "Light", theme.VariantLight, nil)
 	test.WidgetRenderer(light) // builds the tile, so the ring exists
@@ -71,4 +72,16 @@ func modeTiles(t *testing.T, o fyne.CanvasObject) []*themeModeTile {
 		tiles = append(tiles, tile)
 	}
 	return tiles
+}
+
+// variantTestTheme has a background that is known to differ with the variant.
+type variantTestTheme struct {
+	fyne.Theme
+}
+
+func (variantTestTheme) Color(_ fyne.ThemeColorName, v fyne.ThemeVariant) color.Color {
+	if v == theme.VariantLight {
+		return color.White
+	}
+	return color.Black
 }
