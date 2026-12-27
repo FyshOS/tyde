@@ -16,6 +16,7 @@ import (
 	wmTest "fyshos.com/tyde/test"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestSocketPath_XDGRuntime(t *testing.T) {
@@ -236,7 +237,11 @@ func TestRun_Builtin(t *testing.T) {
 // other client does - over the socket - so the command descriptions are known
 // to survive the wire.
 func TestSocket_ListCommands(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir()) // never touch the live session's socket
+	// Never touch the live session's socket.
+	dir, err := os.MkdirTemp("", "rpc")
+	require.NoError(t, err)
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	t.Setenv("XDG_RUNTIME_DIR", dir)
 	t.Setenv(SocketEnv, "")
 	tyde.SetInstance(newDeskWithModules([]tyde.Module{
 		&fakeCommandModule{fakeSuggestModule: fakeSuggestModule{name: "Brightness"}},
@@ -358,7 +363,11 @@ func TestRun_Fathom_NoAssistant(t *testing.T) {
 // first is serving nor removes it on the way out, and that a stale socket left
 // by a desktop that died is still replaced.
 func TestSocket_SecondInstanceLeavesFirst(t *testing.T) {
-	t.Setenv("XDG_RUNTIME_DIR", t.TempDir()) // never touch the live session's socket
+	// Never touch the live session's socket.
+	dir, err := os.MkdirTemp("", "rpc")
+	require.NoError(t, err)
+	t.Cleanup(func() { os.RemoveAll(dir) })
+	t.Setenv("XDG_RUNTIME_DIR", dir)
 	t.Setenv(SocketEnv, "")
 	tyde.SetInstance(newDeskWithModules(nil))
 	t.Cleanup(func() { tyde.SetInstance(nil) })
@@ -374,6 +383,7 @@ func TestSocket_SecondInstanceLeavesFirst(t *testing.T) {
 	}
 
 	first := newRPC()
+	require.NotNil(t, first.(*rpcModule).listener, "first instance failed to listen")
 	second := newRPC()
 	assert.Nil(t, second.(*rpcModule).listener, "second instance took the socket")
 	second.Destroy()
