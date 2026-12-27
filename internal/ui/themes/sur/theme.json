@@ -66,14 +66,16 @@
 		"tydePanelBackground": "#f6f6f6a6"
 	},
 	"Sizes": {
-		"buttonRadius": 6,
-		"cardRadius": 10,
-		"dialogRadius": 12,
-		"innerWindowRadius": 8,
-		"inputRadius": 6,
+		"buttonRadius": 9,
+		"cardRadius": 12,
+		"dialogRadius": 14,
+		"innerPadding": 6,
+		"innerWindowRadius": 10,
+		"inputRadius": 9,
 		"menuRadius": 8,
-		"popupRadius": 8,
-		"scrollBarRadius": 4,
-		"selectionRadius": 5
+		"padding": 6,
+		"popupRadius": 10,
+		"scrollBarRadius": 6,
+		"selectionRadius": 8
 	}
 }
