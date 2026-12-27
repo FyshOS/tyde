@@ -380,6 +380,9 @@ func (x *x11WM) handlePropertyChange(ev xproto.PropertyNotifyEvent) {
 		c.NotifyBorderChange()
 	case "_NET_WM_ICON", "WM_HINTS":
 		c.NotifyIconChange()
+		fyne.Do(func() {
+			x.publishWindowChange(c) // the window bar shows the icon too
+		})
 	}
 }
 

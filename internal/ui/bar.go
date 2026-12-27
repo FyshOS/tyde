@@ -142,6 +142,7 @@ func (b *bar) WindowStateChanged(win tyde.Window) {
 			continue
 		}
 
+		icon.resource = b.winIcon(icon.windowData) // a window can change its icon
 		icon.Refresh()
 		break
 	}

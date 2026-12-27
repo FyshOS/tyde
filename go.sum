@@ -1,7 +1,7 @@
 codeberg.org/sdassow/unyts v0.5.1 h1:7mgAqMsgrpsFNXKXFZOzXDlCb3hAW4q0mYyOIN31lLk=
 codeberg.org/sdassow/unyts v0.5.1/go.mod h1:G7IVCrmY/57ojDjMqkmIlRpyLvLF5FrQEbaJv5RzS2k=
-fyne.io/fyne/v2 v2.8.6-0.20261223192037-b29f7f4e75a1 h1:aLjSlyS/c+fr05ONN8KOynePitXx/sOkRz72oVea730=
-fyne.io/fyne/v2 v2.8.6-0.20261223192037-b29f7f4e75a1/go.mod h1:fWj+SeSmBIJmkNvW3GZDqBVE6ezFEPgkS79bQx7Mk0w=
+fyne.io/fyne/v2 v2.8.6-0.20261227200110-8de9316df44e h1:NkcLd/6x8cM7AXFwYKoRy6XQMnJt+2anGQ60H3oAB8c=
+fyne.io/fyne/v2 v2.8.6-0.20261227200110-8de9316df44e/go.mod h1:fWj+SeSmBIJmkNvW3GZDqBVE6ezFEPgkS79bQx7Mk0w=
 fyne.io/systray v1.12.3-0.20260810170012-af4e8e793ec4 h1:149/+Wa5EsLLXfyj2pdTmvnQf2VIlgCIwSjcCTHYhIo=
 fyne.io/systray v1.12.3-0.20260810170012-af4e8e793ec4/go.mod h1:RVwqP9nYMo7h5zViCBHri2FgjXF7H2cub7MAq4NSoLs=
 github.com/ActiveState/termtest/conpty v0.5.0 h1:JLUe6YDs4Jw4xNPCU+8VwTpniYOGeKzQg4SM2YHQNA8=
