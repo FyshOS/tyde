@@ -3,6 +3,7 @@ package ui
 import (
 	"bytes"
 	"fmt"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"image/draw"
@@ -12,13 +13,16 @@ import (
 	"io"
 	"math"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
+	"text/template"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/driver/software"
+	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 	"github.com/FyshOS/backgrounds"
 	"github.com/FyshOS/backgrounds/abstract"
@@ -105,7 +109,8 @@ func abstractBackgroundKey(a *abstract.Abstract) string {
 }
 
 // BundledBackground returns the bundled wallpaper that the background setting
-// names: one of the abstract designs, or otherwise the FyshOS default.
+// names: one of the abstract designs, or otherwise the wallpaper of the current
+// theme, which is the FyshOS default for a theme that does not bring its own.
 func BundledBackground(setting string) backgrounds.Background {
 	if strings.HasPrefix(setting, abstractPrefix) {
 		for _, a := range abstract.All() {
@@ -114,7 +119,105 @@ func BundledBackground(setting string) backgrounds.Background {
 			}
 		}
 	}
+
+	name := fyne.CurrentApp().Preferences().StringWithFallback("currentTheme", themeNameDefault)
+	if bg := loadThemeBackground(name); bg != nil {
+		return bg
+	}
 	return backgrounds.Default()
+}
+
+// themeBackgroundFiles lists the wallpaper a theme directory can hold, the
+// first one found being used.
+var themeBackgroundFiles = []string{"background.svg", "background.png", "background.jpg", "background.jpeg"}
+
+// loadThemeBackground returns the wallpaper in the directory of the named theme,
+// or nil if it has none. Bundled themes are preferred over ones the user added.
+func loadThemeBackground(name string) *themeBackground {
+	for _, file := range themeBackgroundFiles {
+		if data, err := bundledThemes.ReadFile("themes/" + name + "/" + file); err == nil {
+			return &themeBackground{name: name, file: file, data: data}
+		}
+	}
+
+	custom := filepath.Join(fyne.CurrentApp().Storage().RootURI().Path(), "themes", name)
+	for _, file := range themeBackgroundFiles {
+		if data, err := os.ReadFile(filepath.Join(custom, file)); err == nil {
+			return &themeBackground{name: name, file: file, data: data}
+		}
+	}
+	return nil
+}
+
+// themeBackground is the wallpaper that a theme provides, vector or bitmap.
+// An SVG can take its colors from the current theme.
+// These template functions are offered for that, the colours being returned as
+// "#rrggbb":
+//
+//	{{color "background"}}              a theme colour, by its Fyne name
+//	{{mix "background" "primary" 0.4}}  the first colour, 40% of the way to the second
+//	{{if dark}}...{{else}}...{{end}}    whether the dark variant is showing
+type themeBackground struct {
+	name string
+	file string // the name of the file in the theme directory
+	data []byte
+}
+
+// Name returns a string representation of this design
+func (b *themeBackground) Name() string {
+	return "Theme " + b.name
+}
+
+// Load returns a background image, coloured for the given theme and variant
+// if it is an SVG.
+func (b *themeBackground) Load(t fyne.Theme, v fyne.ThemeVariant) fyne.CanvasObject {
+	name, data := "theme-"+b.name+"-"+b.file, b.data
+	if filepath.Ext(b.file) == ".svg" {
+		data = b.render(t, v)
+		// Images are cached by resource name, so it has to change with the colours.
+		name = fmt.Sprintf("theme-%s-%08x.svg", b.name, crc32.ChecksumIEEE(data))
+	}
+
+	img := canvas.NewImageFromResource(fyne.NewStaticResource(name, data))
+	img.FillMode = canvas.ImageFillCover
+	img.ScaleMode = canvas.ImageScaleFastest
+	return img
+}
+
+// render fills in the theme colours that the SVG asks for, returning it
+// untouched if it is not a valid template.
+func (b *themeBackground) render(t fyne.Theme, v fyne.ThemeVariant) []byte {
+	themed := func(name string) color.NRGBA {
+		return color.NRGBAModel.Convert(t.Color(fyne.ThemeColorName(name), v)).(color.NRGBA)
+	}
+	hex := func(c color.NRGBA) string {
+		return fmt.Sprintf("#%02x%02x%02x", c.R, c.G, c.B)
+	}
+
+	tmpl, err := template.New(b.name).Funcs(template.FuncMap{
+		"dark": func() bool {
+			return v == theme.VariantDark
+		},
+		"color": func(name string) string {
+			return hex(themed(name))
+		},
+		"mix": func(from, to string, amount float64) string {
+			a, z := themed(from), themed(to)
+			blend := func(x, y uint8) uint8 {
+				return uint8(math.Round(float64(x) + (float64(y)-float64(x))*amount))
+			}
+			return hex(color.NRGBA{R: blend(a.R, z.R), G: blend(a.G, z.G), B: blend(a.B, z.B)})
+		},
+	}).Parse(string(b.data))
+	if err != nil {
+		return b.data
+	}
+
+	var out bytes.Buffer
+	if err = tmpl.Execute(&out, nil); err != nil {
+		return b.data
+	}
+	return out.Bytes()
 }
 
 // IsBundledBackground reports whether the background setting names a bundled

@@ -1322,14 +1322,16 @@ func (x *x11WM) updateBackgrounds() {
 	}
 	root := xgraphics.New(x.x, image.Rect(0, 0, int(geom.Width), int(geom.Height)))
 
-	for _, screen := range tyde.Instance().Screens().Screens() {
-		scaled := x.updatedBackgroundImage(screen.Width, screen.Height)
-		for y := screen.Y; y < screen.Y+screen.Height; y++ {
-			for x := screen.X; x < screen.X+screen.Width; x++ {
-				root.Set(x, y, scaled.At(x-screen.X, y-screen.Y))
+	fyne.Do(func() {
+		for _, screen := range tyde.Instance().Screens().Screens() {
+			scaled := x.updatedBackgroundImage(screen.Width, screen.Height)
+			for y := screen.Y; y < screen.Y+screen.Height; y++ {
+				for x := screen.X; x < screen.X+screen.Width; x++ {
+					root.Set(x, y, scaled.At(x-screen.X, y-screen.Y))
+				}
 			}
 		}
-	}
+	})
 
 	err = root.XSurfaceSet(x.x.RootWin())
 	if err != nil {

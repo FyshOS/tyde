@@ -223,7 +223,7 @@ func (d *settingsUI) loadBackgroundScreen() fyne.CanvasObject {
 	// One tab per kind of background, each showing available options that apply.
 	defaultPreview, abstractPreview, filePreview := container.NewStack(), container.NewStack(), container.NewStack()
 	fileOptions := container.NewVBox()
-	defaultTab := container.NewTabItem("FyshOS default", defaultPreview)
+	defaultTab := container.NewTabItem("Theme default", defaultPreview)
 	abstractTab := container.NewTabItem("Abstract",
 		container.NewBorder(abstractPreview, nil, nil, nil, designGrid))
 	fileTab := container.NewTabItem("Image file",
@@ -752,7 +752,6 @@ func (d *settingsUI) loadThemeScreen() fyne.CanvasObject {
 		}
 
 		currentTheme = applying
-		fyne.CurrentApp().Preferences().SetString("currentTheme", applying)
 		finish()
 	})
 
@@ -785,6 +784,10 @@ func (d *settingsUI) loadThemeScreen() fyne.CanvasObject {
 			b.OnTapped = func() {
 				applying = themeName
 				written.Store(false)
+				// The wallpaper can come from the theme, so name it before the
+				// desktop reloads for the new colours.
+				prefs := fyne.CurrentApp().Preferences()
+				prefs.SetString("currentTheme", themeName)
 				noticeBG.FillColor = theme.Color(theme.ColorNameOverlayBackground)
 				notice.Show()
 				themesWidget.Refresh()
@@ -794,7 +797,10 @@ func (d *settingsUI) loadThemeScreen() fyne.CanvasObject {
 					time.Sleep(canvas.DurationStandard)
 					if err := useTheme(themeName); err != nil {
 						fyne.LogError("Unable to apply the "+themeName+" theme", err)
-						fyne.Do(finish)
+						fyne.Do(func() {
+							prefs.SetString("currentTheme", currentTheme)
+							finish()
+						})
 						return
 					}
 					written.Store(true)

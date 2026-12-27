@@ -12,6 +12,7 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/theme"
 	"github.com/FyshOS/backgrounds"
 	"github.com/stretchr/testify/assert"
 
@@ -113,6 +114,8 @@ func isUniformImage(img *image.RGBA) bool {
 // The background setting names a bundled abstract design by key, with anything
 // that is not one falling back to the FyshOS default.
 func TestBundledBackground(t *testing.T) {
+	test.NewApp()
+
 	assert.Equal(t, "Abstract bars", BundledBackground("abstract:bars").Name())
 	assert.Equal(t, backgrounds.Default().Name(), BundledBackground("").Name())
 	assert.Equal(t, backgrounds.Default().Name(), BundledBackground("abstract:nope").Name())
@@ -120,6 +123,49 @@ func TestBundledBackground(t *testing.T) {
 	assert.True(t, IsBundledBackground(""))
 	assert.True(t, IsBundledBackground("abstract:bars"))
 	assert.False(t, IsBundledBackground("/home/me/wall.png"))
+}
+
+// A theme that brings its own wallpaper replaces the FyshOS default, and that
+// wallpaper is drawn in the colours of the theme and variant it is loaded for.
+func TestBundledBackground_Theme(t *testing.T) {
+	a := test.NewApp()
+	a.Preferences().SetString("currentTheme", themeNameSystem)
+
+	bg := BundledBackground("")
+	assert.Equal(t, "Theme system", bg.Name())
+	assert.Equal(t, "Abstract bars", BundledBackground("abstract:bars").Name())
+
+	th := theme.DefaultTheme()
+	dark := bg.Load(th, theme.VariantDark).(*canvas.Image).Resource
+	light := bg.Load(th, theme.VariantLight).(*canvas.Image).Resource
+	assert.NotContains(t, string(dark.Content()), "{{")
+	assert.Contains(t, string(dark.Content()), HexColor(th.Color(theme.ColorNameBackground, theme.VariantDark))[:7])
+	assert.NotEqual(t, dark.Name(), light.Name(), "each colouring needs its own cache entry")
+
+	img, fill := wallpaperSource(wmTest.NewSettings())
+	painted := image.NewRGBA(img.Bounds())
+	draw.Draw(painted, painted.Bounds(), img, img.Bounds().Min, draw.Src)
+	assert.False(t, isUniformImage(painted), "theme wallpaper should be painted")
+	assert.Equal(t, "Fill", fill)
+}
+
+// A theme can bring a picture for its wallpaper instead of a drawing, which is
+// shown as it is whichever variant is in use.
+func TestBundledBackground_ThemePicture(t *testing.T) {
+	a := test.NewApp()
+	a.Preferences().SetString("currentTheme", "neon")
+
+	bg := BundledBackground("")
+	assert.Equal(t, "Theme neon", bg.Name())
+
+	th := theme.DefaultTheme()
+	dark := bg.Load(th, theme.VariantDark).(*canvas.Image).Resource
+	light := bg.Load(th, theme.VariantLight).(*canvas.Image).Resource
+	assert.Equal(t, dark.Name(), light.Name())
+
+	img, fill := wallpaperSource(wmTest.NewSettings())
+	assert.NotNil(t, img)
+	assert.Equal(t, "Fill", fill)
 }
 
 // The abstract designs are vector images, so they have to be painted rather
