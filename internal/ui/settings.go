@@ -276,14 +276,18 @@ func (d *deskSettings) setComputerType(kind string) {
 // defaultModuleNames lists the modules that are enabled unless the user says otherwise.
 func defaultModuleNames() []string {
 	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" { // testing
-		return []string{"Sound", "Launcher: Calculate", "Launcher: Convert units", "Launcher: Large Type",
+		return []string{
+			"Sound", "Launcher: Calculate", "Launcher: Convert units", "Launcher: Large Type",
 			"Launcher: Open URLs", "Launcher: QR Codes", "Launcher: Web Search", "Network", "Spaces",
-			"Terminal Overlay", "Desktop Files", "Remote Control"}
+			"Terminal Overlay", "Desktop Files", "Remote Control",
+		}
 	}
 
-	return []string{"Sound", clipboard.ModuleName, "Emoji Picker", "Launcher: Calculate", "Launcher: Convert units",
+	return []string{
+		"Sound", clipboard.ModuleName, "Emoji Picker", "Launcher: Calculate", "Launcher: Convert units",
 		"Launcher: Large Type", "Launcher: Open URLs", "Launcher: QR Codes", "Launcher: Web Search", "Network",
-		"Spaces", "SystemTray", "Terminal Overlay", "Desktop Files", "Remote Control", "Updates"}
+		"Spaces", "SystemTray", "Terminal Overlay", "Desktop Files", "Remote Control", "Updates",
+	}
 }
 
 // loadModuleNames reads the enabled modules. Alongside that list is kept the

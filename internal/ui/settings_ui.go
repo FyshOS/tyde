@@ -186,7 +186,8 @@ func (d *settingsUI) loadBackgroundScreen() fyne.CanvasObject {
 			thumb := o.(*fyne.Container).Objects[0].(*canvas.Image)
 			thumb.Resource = designs[id].Load(set.Theme(), set.ThemeVariant()).(*canvas.Image).Resource
 			thumb.Refresh()
-		})
+		},
+	)
 
 	// Image file: the path, how it fills the screen and the colour behind it.
 	bgPath := widget.NewEntry()

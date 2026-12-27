@@ -1,10 +1,11 @@
 package clipboard
 
 import (
-	"fyne.io/fyne/v2"
-	"fyshos.com/tyde"
 	"strings"
 	"testing"
+
+	"fyne.io/fyne/v2"
+	"fyshos.com/tyde"
 
 	"github.com/BurntSushi/xgb/xproto"
 	"github.com/stretchr/testify/assert"

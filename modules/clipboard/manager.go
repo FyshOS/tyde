@@ -538,8 +538,10 @@ func (m *manager) request(ev xproto.SelectionRequestEvent) {
 func (m *manager) manage(ev xproto.SelectionRequestEvent, property xproto.Atom) bool {
 	switch ev.Target {
 	case m.targets:
-		return m.reply(ev.Requestor, property, item{typ: xproto.AtomAtom, format: 32,
-			data: atomBytes([]xproto.Atom{m.targets, m.saveTargets})})
+		return m.reply(ev.Requestor, property, item{
+			typ: xproto.AtomAtom, format: 32,
+			data: atomBytes([]xproto.Atom{m.targets, m.saveTargets}),
+		})
 	case m.saveTargets:
 		if m.owned {
 			return true // it is already all ours
