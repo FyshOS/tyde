@@ -63,6 +63,7 @@ var bundledThemeInfo = map[string]themeInfo{
 	themeNameSystem:  {"System", "The stock Fyne colours, light or dark"},
 	"neon":           {"Neon", "Funky orange, blues and purples"},
 	"matrix":         {"Matrix", "Movie-esque greens on black"},
+	"sur":            {"Sur", "Soft greys with a blue accent, light or dark"},
 }
 
 //go:embed "themes/*"
