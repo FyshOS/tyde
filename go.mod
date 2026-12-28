@@ -11,7 +11,7 @@ require (
 	github.com/FyshOS/appie v0.1.1
 	github.com/FyshOS/backgrounds v0.1.1-0.20260808235716-a384bdf00565
 	github.com/FyshOS/fancyfs v0.0.3-0.20261211215309-5f188a682ffa // indirect
-	github.com/FyshOS/fyles v0.2.1-0.20261211215711-0cb06ac4be74
+	github.com/FyshOS/fyles v0.2.1-0.20261228181653-eaf6d029102b
 	github.com/FyshOS/saver v0.1.3-0.20261213184847-e026db5067c7
 	github.com/Knetic/govaluate v3.0.0+incompatible
 	github.com/disintegration/imaging v1.6.2

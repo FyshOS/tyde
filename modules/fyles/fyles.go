@@ -138,10 +138,14 @@ func (f *fyles) tapped(u fyne.URI) {
 	p, err := execabs.LookPath("fyles")
 	if p != "" && err == nil {
 		if ok, _ := storage.CanList(u); ok {
-			err := execabs.Command(p, u.Path()).Start()
-			if err != nil {
+			cmd := execabs.Command(p, u.Path())
+			if err := cmd.Start(); err != nil {
 				log.Println("Error opening Fyles", err)
+				return
 			}
+			go func() {
+				_ = cmd.Wait() // collect it once closed, or it lingers as a zombie
+			}()
 			return
 		}
 	} else {
