@@ -35,7 +35,7 @@ func (s *switchIcon) CreateRenderer() fyne.WidgetRenderer {
 	title := s.win.Properties().Title()
 	app := icon.FindAppFromWinInfo(s.win, s.parent.provider)
 	if app != nil {
-		res = app.Icon(tyde.Instance().Settings().IconTheme(), switcherIconSize*2)
+		res = wmTheme.ThemedAppIcon(app.Icon(tyde.Instance().Settings().IconTheme(), switcherIconSize*2))
 		title = app.Name()
 	} else {
 		res = s.win.Properties().Icon()

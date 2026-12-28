@@ -159,7 +159,7 @@ func (w *widgetPanel) showAccountMenu(_ fyne.CanvasObject) {
 	for _, app := range w.desk.RecentApps() {
 		btn := w.newAppButton(app, dismiss)
 		recent = append(recent, btn)
-		btn.Icon = app.Icon(w.desk.Settings().IconTheme(), int(64*w.desk.Screens().Primary().CanvasScale()))
+		btn.Icon = wmtheme.ThemedAppIcon(app.Icon(w.desk.Settings().IconTheme(), int(64*w.desk.Screens().Primary().CanvasScale())))
 	}
 
 	acc := widget.NewAccordion(widget.NewAccordionItem("Recent",
@@ -193,7 +193,7 @@ func (w *widgetPanel) newAppButton(app appie.AppData, dismiss func()) *widget.Bu
 }
 
 func (w *widgetPanel) loadIcon(app appie.AppData, btn *widget.Button) {
-	iconRes := app.Icon(w.desk.Settings().IconTheme(), int(64*w.desk.Screens().Primary().CanvasScale()))
+	iconRes := wmtheme.ThemedAppIcon(app.Icon(w.desk.Settings().IconTheme(), int(64*w.desk.Screens().Primary().CanvasScale())))
 
 	fyne.Do(func() {
 		btn.SetIcon(iconRes)

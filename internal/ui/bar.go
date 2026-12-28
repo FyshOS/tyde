@@ -207,7 +207,7 @@ func (b *bar) updateIcons() {
 }
 
 func (b *bar) appIcon(data appie.AppData) fyne.Resource {
-	icon := data.Icon(b.desk.Settings().IconTheme(), int(b.iconSize()*b.desk.Screens().Primary().CanvasScale()))
+	icon := wmTheme.ThemedAppIcon(data.Icon(b.desk.Settings().IconTheme(), int(b.iconSize()*b.desk.Screens().Primary().CanvasScale())))
 	if icon == nil {
 		return wmTheme.BrokenImageIcon
 	}

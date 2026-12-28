@@ -9,6 +9,7 @@ import (
 	"fyshos.com/tyde"
 	"fyshos.com/tyde/internal/icon"
 	"fyshos.com/tyde/internal/x11"
+	wmTheme "fyshos.com/tyde/theme"
 )
 
 type clientProperties struct {
@@ -71,7 +72,7 @@ func (c *clientProperties) appIcon() fyne.Resource {
 		return nil
 	}
 
-	return app.Icon(tyde.Instance().Settings().IconTheme(), 64)
+	return wmTheme.ThemedAppIcon(app.Icon(tyde.Instance().Settings().IconTheme(), 64))
 }
 
 func (c *clientProperties) IconName() string {

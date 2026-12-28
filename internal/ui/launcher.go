@@ -179,7 +179,7 @@ func (l *picker) loadIcons(dataRange []appie.AppData, appList []fyne.CanvasObjec
 
 	for i, data := range dataRange {
 		app := appList[i].(*widget.Button)
-		icon := data.Icon(iconTheme, 32)
+		icon := wmTheme.ThemedAppIcon(data.Icon(iconTheme, 32))
 		fyne.Do(func() {
 			app.SetIcon(icon)
 		})

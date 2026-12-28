@@ -87,7 +87,7 @@ func (d *settingsUI) populateThemeIcons(box *fyne.Container, theme string) {
 		if appData == nil { // if app was removed!
 			continue
 		}
-		iconRes := appData.Icon(theme, int(32*tyde.Instance().Screens().Primary().CanvasScale()))
+		iconRes := wmtheme.ThemedAppIcon(appData.Icon(theme, int(32*tyde.Instance().Screens().Primary().CanvasScale())))
 		icon := widget.NewIcon(iconRes)
 		box.Add(icon)
 	}
@@ -393,7 +393,7 @@ func (d *settingsUI) populateOrderList(list *fyne.Container, add fyne.CanvasObje
 		if index >= len(d.launcherIcons)-1 {
 			right.Disable()
 		}
-		iconRes := appData.Icon(d.settings.IconTheme(), int(32*tyde.Instance().Screens().Primary().CanvasScale()))
+		iconRes := wmtheme.ThemedAppIcon(appData.Icon(d.settings.IconTheme(), int(32*tyde.Instance().Screens().Primary().CanvasScale())))
 		icon := canvas.NewImageFromResource(iconRes)
 		icon.FillMode = canvas.ImageFillContain
 		icon.SetMinSize(fyne.NewSquareSize(32))
