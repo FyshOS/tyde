@@ -41,7 +41,22 @@ type background struct {
 
 func (b *background) CreateRenderer() fyne.WidgetRenderer {
 	b.wallpaper = container.NewStack(b.loadModules()...)
-	return widget.NewSimpleRenderer(b.wallpaper)
+	return &backgroundRenderer{WidgetRenderer: widget.NewSimpleRenderer(b.wallpaper), bg: b}
+}
+
+// backgroundRenderer draws the wallpaper with the screen area modules over it.
+type backgroundRenderer struct {
+	fyne.WidgetRenderer
+	bg *background
+}
+
+// Refresh passes a refresh of the desktop on to the screen area modules only.
+// The wallpaper is replaced when it changes, and refreshing the one showing
+// would load it again, which can be slow and is unnecessary.
+func (r *backgroundRenderer) Refresh() {
+	for _, overlay := range r.bg.wallpaper.Objects[1:] {
+		overlay.Refresh()
+	}
 }
 
 func (b *background) loadModules() []fyne.CanvasObject {

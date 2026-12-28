@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/test"
@@ -75,6 +76,33 @@ func TestBackground_UpdateWallpaperKeepsModules(t *testing.T) {
 	assert.Len(t, bg.wallpaper.Objects, 2)
 	assert.NotSame(t, oldWallpaper, bg.wallpaper.Objects[0])
 	assert.Same(t, overlay, bg.wallpaper.Objects[1])
+}
+
+// Refreshing the desktop, as each desktop switch does, must not reload the
+// wallpaper, but the module overlays still have to hear about it.
+func TestBackground_RefreshKeepsWallpaper(t *testing.T) {
+	_ = NewEmbeddedDesktop(test.NewApp(), wmTest.NewAppProvider())
+
+	bg := newBackground()
+	w := test.NewWindow(bg)
+	defer w.Close()
+
+	wallpaper, overlay := &refreshCounter{}, &refreshCounter{}
+	bg.wallpaper.Objects = []fyne.CanvasObject{wallpaper, overlay}
+
+	bg.Refresh()
+	assert.Zero(t, wallpaper.count)
+	assert.Equal(t, 1, overlay.count)
+}
+
+// refreshCounter is a canvas object that counts how often it is refreshed.
+type refreshCounter struct {
+	canvas.Rectangle
+	count int
+}
+
+func (r *refreshCounter) Refresh() {
+	r.count++
 }
 
 // writeTestWallpaper saves a small two-tone PNG and returns its path.

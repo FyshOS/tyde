@@ -7,55 +7,39 @@
 {{- $skyMid := "#9a8ee6"}}
 {{- $skyLow := "#f9b99a"}}
 {{- $sun := "#ffe2b8"}}
-{{- $r1a := "#f08a6c"}}{{$r1b := "#e2607a"}}
-{{- $r2a := "#d1508e"}}{{$r2b := "#9a45b4"}}
-{{- $r3a := "#7a48c8"}}{{$r3b := "#4a52d6"}}
-{{- $r4a := "#3a5fe0"}}{{$r4b := "#2a8ae6"}}
+{{- $r1 := "#e97573"}}
+{{- $r2 := "#b64aa1"}}
+{{- $r3 := "#624dcf"}}
+{{- $r4 := "#3274e3"}}
 {{- $r5a := "#1c4fb8"}}{{$r5b := "#12307e"}}
 {{- if dark}}
 {{- $skyTop = "#0a1030"}}
 {{- $skyMid = "#2a1c50"}}
 {{- $skyLow = "#6a3a78"}}
 {{- $sun = "#c9a4d8"}}
-{{- $r1a = "#8a3c6e"}}{{$r1b = "#6a2c6c"}}
-{{- $r2a = "#5c2a74"}}{{$r2b = "#40287c"}}
-{{- $r3a = "#35287a"}}{{$r3b = "#222a76"}}
-{{- $r4a = "#1c2c70"}}{{$r4b = "#143a78"}}
+{{- $r1 = "#7a346d"}}
+{{- $r2 = "#4e2978"}}
+{{- $r3 = "#2c2978"}}
+{{- $r4 = "#183374"}}
 {{- $r5a = "#0e1f52"}}{{$r5b = "#070f2c"}}
 {{- end}}
 <svg xmlns="http://www.w3.org/2000/svg" width="3840" height="2160" viewBox="0 0 3840 2160">
   <defs>
-    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="0.6">
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color='{{$skyTop}}'/>
       <stop offset="0.6" stop-color='{{$skyMid}}'/>
       <stop offset="1" stop-color='{{$skyLow}}'/>
-    </linearGradient>
-    <linearGradient id="r1" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color='{{$r1a}}'/>
-      <stop offset="1" stop-color='{{$r1b}}'/>
-    </linearGradient>
-    <linearGradient id="r2" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color='{{$r2a}}'/>
-      <stop offset="1" stop-color='{{$r2b}}'/>
-    </linearGradient>
-    <linearGradient id="r3" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color='{{$r3a}}'/>
-      <stop offset="1" stop-color='{{$r3b}}'/>
-    </linearGradient>
-    <linearGradient id="r4" x1="0" y1="0" x2="1" y2="0">
-      <stop offset="0" stop-color='{{$r4a}}'/>
-      <stop offset="1" stop-color='{{$r4b}}'/>
     </linearGradient>
     <linearGradient id="r5" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color='{{$r5a}}'/>
       <stop offset="1" stop-color='{{$r5b}}'/>
     </linearGradient>
   </defs>
-  <rect width="3840" height="2160" fill="url(#sky)"/>
+  <rect width="3840" height="1300" fill="url(#sky)"/>
   <circle cx="2620" cy="900" r="170" fill='{{$sun}}'/>
-  <path fill="url(#r1)" d="M0,1120 C420,960 820,900 1240,1010 C1700,1130 2060,860 2520,880 C3020,900 3380,1080 3840,980 L3840,2160 L0,2160 Z"/>
-  <path fill="url(#r2)" d="M0,1330 C380,1180 760,1260 1180,1220 C1640,1176 1900,1040 2380,1110 C2860,1180 3300,1320 3840,1180 L3840,2160 L0,2160 Z"/>
-  <path fill="url(#r3)" d="M0,1420 C460,1520 820,1340 1300,1400 C1820,1466 2160,1300 2640,1330 C3100,1360 3440,1500 3840,1400 L3840,2160 L0,2160 Z"/>
-  <path fill="url(#r4)" d="M0,1680 C340,1560 780,1600 1200,1640 C1700,1688 2040,1500 2540,1540 C3040,1580 3420,1700 3840,1600 L3840,2160 L0,2160 Z"/>
+  <path fill='{{$r1}}' d="M0,1120 C420,960 820,900 1240,1010 C1700,1130 2060,860 2520,880 C3020,900 3380,1080 3840,980 L3840,2160 L0,2160 Z"/>
+  <path fill='{{$r2}}' d="M0,1330 C380,1180 760,1260 1180,1220 C1640,1176 1900,1040 2380,1110 C2860,1180 3300,1320 3840,1180 L3840,2160 L0,2160 Z"/>
+  <path fill='{{$r3}}' d="M0,1420 C460,1520 820,1340 1300,1400 C1820,1466 2160,1300 2640,1330 C3100,1360 3440,1500 3840,1400 L3840,2160 L0,2160 Z"/>
+  <path fill='{{$r4}}' d="M0,1680 C340,1560 780,1600 1200,1640 C1700,1688 2040,1500 2540,1540 C3040,1580 3420,1700 3840,1600 L3840,2160 L0,2160 Z"/>
   <path fill="url(#r5)" d="M0,1820 C520,1900 960,1760 1460,1820 C1980,1882 2360,1740 2860,1790 C3260,1830 3560,1900 3840,1840 L3840,2160 L0,2160 Z"/>
 </svg>
