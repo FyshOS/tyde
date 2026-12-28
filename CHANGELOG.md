@@ -17,7 +17,7 @@ More detailed release notes can be found on the [releases page](https://github.c
 ### Fixed
 
 * Apps lost their own mouse cursor (such as the text cursor) when the mouse entered the window
-
+* Window border titlebar left and right corners are now resize handles
 
 ## 0.5.2 - 21 December 2026
 

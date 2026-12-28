@@ -722,11 +722,20 @@ func (f *frame) mouseDrag(x, y int16) {
 	}
 }
 
+// isBorder reports whether obj is the border itself rather than a control on it.
+func isBorder(obj fyne.CanvasObject) bool {
+	_, ok := obj.(*wm.Border)
+	return ok
+}
+
 func (f *frame) mouseMotion(x, y int16) {
 	relX := x - f.x
 	relY := y - f.y
 
 	obj := f.decorationObjectAt(relX, relY, func(obj fyne.CanvasObject) bool {
+		if isBorder(obj) {
+			return false
+		}
 		if _, ok := obj.(desktop.Cursorable); ok {
 			return true
 		}
@@ -847,7 +856,7 @@ func (f *frame) mousePress(x, y int16, b xproto.Button, mods uint16) {
 
 	obj := f.decorationObjectAt(relX, relY, func(obj fyne.CanvasObject) bool {
 		_, ok := obj.(fyne.Tappable)
-		return ok
+		return ok && !isBorder(obj)
 	})
 	if _, ok := obj.(desktop.Cursorable); ok { // a button
 		f.ignoreDrag = true
