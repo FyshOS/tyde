@@ -59,6 +59,8 @@ var (
 	MaximizeIcon = theme.NewThemedResource(resourceMaximizeSvg)
 	// IconsIcon is the material design shapes icon for the app icon settings
 	IconsIcon = theme.NewThemedResource(resourceIconsSvg)
+	// CursorIcon is the mouse pointer icon for the cursor settings
+	CursorIcon = theme.NewThemedResource(resourceCursorSvg)
 	// KeyboardIcon is the material design icon for the keyboard settings
 	KeyboardIcon = theme.NewThemedResource(resourceKeyboardSvg)
 	// LockIcon is the material design icon for the screen lock icon

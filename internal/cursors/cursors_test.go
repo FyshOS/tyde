@@ -91,6 +91,9 @@ func TestInstallAndLoad(t *testing.T) {
 		[]byte("[Icon Theme]\nInherits=Missing,"+ThemeName+"\n"), 0o644))
 	assert.Len(t, Load("Child", "pointer", 24), 1)
 
+	assert.Equal(t, []string{ThemeName}, Themes()) // Child has no cursors of its own
+	assert.Equal(t, image.Rect(0, 0, 32, 32), arrow[0].RGBA().Bounds())
+
 	// installing again leaves an up to date theme alone
 	marker := filepath.Join(icons, ThemeName, "cursors", "marker")
 	require.NoError(t, os.WriteFile(marker, nil, 0o644))

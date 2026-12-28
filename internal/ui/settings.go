@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"fyshos.com/tyde"
+	"fyshos.com/tyde/internal/cursors"
 	"fyshos.com/tyde/modules/clipboard"
 	"fyshos.com/tyde/modules/keyboard"
 	"fyshos.com/tyde/modules/status"
@@ -28,6 +29,7 @@ type deskSettings struct {
 	backgroundFill         string
 	backgroundColor        string
 	iconTheme              string
+	cursorTheme            string
 	launcherIcons          []string
 	launcherIconSize       float32
 	launcherDisableTaskbar bool
@@ -63,6 +65,10 @@ func (d *deskSettings) BackgroundColor() string {
 
 func (d *deskSettings) IconTheme() string {
 	return d.iconTheme
+}
+
+func (d *deskSettings) CursorTheme() string {
+	return d.cursorTheme
 }
 
 func (d *deskSettings) LauncherIcons() []string {
@@ -182,6 +188,15 @@ func (d *deskSettings) setIconTheme(name string) {
 	d.iconTheme = name
 	fyne.CurrentApp().Preferences().SetString("icontheme", d.iconTheme)
 	tyde.Instance().IconProvider().ClearCache() // apps hold the icon they loaded for the old theme
+	d.apply()
+}
+
+func (d *deskSettings) setCursorTheme(name string) {
+	if name == d.cursorTheme {
+		return
+	}
+	d.cursorTheme = name
+	fyne.CurrentApp().Preferences().SetString("cursortheme", d.cursorTheme)
 	d.apply()
 }
 
@@ -406,6 +421,11 @@ func (d *deskSettings) load() {
 	}
 	if d.iconTheme == "" {
 		d.iconTheme = "hicolor"
+	}
+
+	d.cursorTheme = fyne.CurrentApp().Preferences().StringWithFallback("cursortheme", os.Getenv("XCURSOR_THEME"))
+	if d.cursorTheme == "" {
+		d.cursorTheme = cursors.ThemeName
 	}
 
 	launcherIcons := fyne.CurrentApp().Preferences().String("launchericons")

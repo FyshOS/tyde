@@ -6,6 +6,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"image"
 	"io"
 )
 
@@ -27,6 +28,15 @@ type Image struct {
 	XHot, YHot    int      // the pixel that points
 	Delay         int      // milliseconds this frame is shown for
 	Pixels        []uint32 // ARGB with premultiplied alpha, row by row
+}
+
+// RGBA returns the picture of the cursor.
+func (i Image) RGBA() *image.RGBA {
+	img := image.NewRGBA(image.Rect(0, 0, i.Width, i.Height))
+	for p, pix := range i.Pixels {
+		img.Pix[p*4], img.Pix[p*4+1], img.Pix[p*4+2], img.Pix[p*4+3] = uint8(pix>>16), uint8(pix>>8), uint8(pix), uint8(pix>>24)
+	}
+	return img
 }
 
 // Decode reads every image of an Xcursor file.

@@ -9,6 +9,7 @@ More detailed release notes can be found on the [releases page](https://github.c
 
 * Clipboard module that tracks copy/paste buffer across app closures
 * A Tyde mouse cursor theme, used by the desktop and by apps at the same size
+* Cursor settings to choose from the installed mouse cursor themes
 
 ### Changed
 

@@ -31,15 +31,16 @@ func NewX11ScreensProvider(mgr tyde.WindowManager) tyde.ScreenList {
 	screensProvider := &x11ScreensProvider{}
 	screensProvider.x = mgr.(*x11WM)
 	err := randr.Init(screensProvider.x.x.Conn())
+	cursor := tyde.Instance().Settings().CursorTheme()
 	if err != nil {
 		fyne.LogError("Could not initialize randr", err)
-		x11.LoadCursors(screensProvider.x.x, 1)
+		x11.LoadCursors(screensProvider.x.x, cursor, 1)
 		return screensProvider
 	}
 	randr.SelectInput(screensProvider.x.x.Conn(), screensProvider.x.x.RootWin(), randr.NotifyMaskScreenChange)
 	screensProvider.setupScreens()
 	// the cursors are sized for the primary screen, so they wait for the screens
-	x11.LoadCursors(screensProvider.x.x, screensProvider.primary.CanvasScale())
+	x11.LoadCursors(screensProvider.x.x, cursor, screensProvider.primary.CanvasScale())
 
 	return screensProvider
 }

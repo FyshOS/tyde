@@ -867,6 +867,7 @@ func (w *widgetPanel) showSettings(panel string) {
 		{title: "Appearance", panels: []*settingsPanel{
 			{title: "Appearance", icon: (&settings.Settings{}).AppearanceIcon(), build: ui.loadAppearanceScreen},
 			{title: "Background", icon: wmtheme.WallpaperIcon, build: ui.loadBackgroundScreen},
+			{title: "Cursor", icon: wmtheme.CursorIcon, build: ui.loadCursorScreen},
 			{title: "Theme", icon: theme.ColorPaletteIcon(), build: ui.loadThemeScreen},
 		}},
 		{title: "Desktop", panels: []*settingsPanel{

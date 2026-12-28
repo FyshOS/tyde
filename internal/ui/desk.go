@@ -1204,8 +1204,9 @@ type CompositorRunFunc func(done chan struct{}, screens []ScreenCompositors) err
 
 // NewDesktop creates the full desktop environment with window management.
 // If compositorRun is non-nil, the compositor is started in a background goroutine.
-func NewDesktop(app fyne.App, mgr tyde.WindowManager, icons appie.Provider, screenProvider tyde.ScreenList, compositorRun CompositorRunFunc) tyde.Desktop {
+func NewDesktop(app fyne.App, mgr tyde.WindowManager, icons appie.Provider, newScreens func(tyde.WindowManager) tyde.ScreenList, compositorRun CompositorRunFunc) tyde.Desktop {
 	desk := newDesktop(app, mgr, icons)
+	screenProvider := newScreens(mgr)
 	desk.run = desk.runFull
 	if compositorRun != nil {
 		desk.compositorDone = make(chan struct{})

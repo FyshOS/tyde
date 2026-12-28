@@ -49,19 +49,27 @@ type cursorLoader struct {
 	format render.Pictformat // 32 bit ARGB, 0 if the server cannot draw one
 }
 
+// cursorSize is the size the cursors were last loaded at.
+var cursorSize int
+
 // LoadCursors chooses the cursor theme and size for the whole desktop, tells
 // apps about them and sets up the cursors that the window manager shows.
-// The scale is that of the screen the cursor size should suit.
-func LoadCursors(x *xgbutil.XUtil, scale float32) {
-	// A theme chosen in the environment is used, otherwise it is our own.
-	theme := os.Getenv("XCURSOR_THEME")
-	if theme == "" || theme == cursors.ThemeName {
-		theme = cursors.ThemeName
+// The theme is the one from the settings, and the scale is that of the screen
+// the cursor size should suit.
+func LoadCursors(x *xgbutil.XUtil, theme string, scale float32) {
+	cursorSize = int(math.Round(float64(cursors.BaseSize * scale)))
+	SetCursorTheme(x, theme)
+}
+
+// SetCursorTheme changes the cursor theme of the desktop. The window manager
+// shows it straight away and apps do from when they are next started.
+func SetCursorTheme(x *xgbutil.XUtil, theme string) {
+	if theme == cursors.ThemeName {
 		if err := cursors.Install(); err != nil {
 			log.Println("Could not install cursor theme", err)
 		}
 	}
-	size := int(math.Round(float64(cursors.BaseSize * scale)))
+	size := cursorSize
 
 	// Apps we start read the environment, anything else the X resources.
 	// Our own toolkit reads the same, so this is before it creates a cursor.
@@ -69,6 +77,8 @@ func LoadCursors(x *xgbutil.XUtil, scale float32) {
 	_ = os.Setenv("XCURSOR_SIZE", strconv.Itoa(size))
 	setCursorResources(x, theme, size)
 
+	old := []xproto.Cursor{DefaultCursor, PointerCursor, ResizeBottomCursor, ResizeBottomLeftCursor,
+		ResizeBottomRightCursor, ResizeLeftCursor, ResizeRightCursor, ResizeTopLeftCursor, ResizeTopRightCursor}
 	l := &cursorLoader{x: x, theme: theme, size: size, format: argbFormat(x)}
 	DefaultCursor = l.load(xcursor.LeftPtr, "default", "left_ptr")
 	PointerCursor = l.load(xcursor.Hand2, "pointer", "hand2")
@@ -82,6 +92,13 @@ func LoadCursors(x *xgbutil.XUtil, scale float32) {
 
 	// windows that do not ask for a cursor show the one of the root
 	xproto.ChangeWindowAttributes(x.Conn(), x.RootWin(), xproto.CwCursor, []uint32{uint32(DefaultCursor)})
+
+	// a window still showing one of the cursors we had before keeps it alive
+	for _, cursor := range old {
+		if cursor != 0 {
+			xproto.FreeCursor(x.Conn(), cursor)
+		}
+	}
 }
 
 // setCursorResources records the cursor theme in the X resources of the

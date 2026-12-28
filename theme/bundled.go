@@ -225,3 +225,10 @@ var resourceUpdateSvg = &fyne.StaticResource{
 	StaticName:    "assets/update.svg",
 	StaticContent: resourceUpdateSvgData,
 }
+
+//go:embed assets/cursor.svg
+var resourceCursorSvgData []byte
+var resourceCursorSvg = &fyne.StaticResource{
+	StaticName:    "assets/cursor.svg",
+	StaticContent: resourceCursorSvgData,
+}

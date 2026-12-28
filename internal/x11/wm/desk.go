@@ -271,7 +271,12 @@ func (x *x11WM) Conn() *xgb.Conn {
 func (x *x11WM) Run() {
 	x.setupBindings()
 	x.syncDesktopHints()
-	tyde.Instance().Settings().AddChangeListener(func(tyde.DeskSettings) { x.syncDesktopHints() })
+	tyde.Instance().Settings().AddChangeListener(func(s tyde.DeskSettings) {
+		x.syncDesktopHints()
+		if s.CursorTheme() != os.Getenv("XCURSOR_THEME") {
+			x11.SetCursorTheme(x.x, s.CursorTheme())
+		}
+	})
 	go x.runLoop()
 }
 

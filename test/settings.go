@@ -67,6 +67,11 @@ func (s *Settings) IconTheme() string {
 	return s.iconTheme
 }
 
+// CursorTheme returns the configured mouse cursor theme
+func (s *Settings) CursorTheme() string {
+	return ""
+}
+
 // SetIconTheme supports setting the chosen icon theme
 func (s *Settings) SetIconTheme(theme string) {
 	s.iconTheme = theme

@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"os"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strings"
 )
 
@@ -24,6 +26,25 @@ func searchPath() []string {
 		dirs = append(dirs, dir)
 	}
 	return dirs
+}
+
+// Themes lists the cursor themes that are installed, in name order.
+func Themes() []string {
+	var names []string
+	for _, dir := range searchPath() {
+		entries, _ := os.ReadDir(dir)
+		for _, entry := range entries {
+			name := entry.Name()
+			if info, err := os.Stat(filepath.Join(dir, name, "cursors")); err != nil || !info.IsDir() {
+				continue
+			}
+			if !slices.Contains(names, name) {
+				names = append(names, name)
+			}
+		}
+	}
+	sort.Strings(names)
+	return names
 }
 
 // Load finds the named cursor in a theme, following the themes it inherits and

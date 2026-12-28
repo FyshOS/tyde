@@ -34,6 +34,7 @@ type DeskSettings interface {
 	BackgroundFill() string
 	BackgroundColor() string
 	IconTheme() string
+	CursorTheme() string
 	BorderButtonPosition() string
 	ClockFormatting() string
 	ComputerType() string

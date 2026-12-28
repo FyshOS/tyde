@@ -23,5 +23,5 @@ func setupDesktop(a fyne.App) tyde.Desktop {
 		log.Println("Could not create window manager:", err)
 		return ui.NewEmbeddedDesktop(a, icons)
 	}
-	return ui.NewDesktop(a, mgr, icons, wm.NewX11ScreensProvider(mgr), composit.Run)
+	return ui.NewDesktop(a, mgr, icons, wm.NewX11ScreensProvider, composit.Run)
 }
