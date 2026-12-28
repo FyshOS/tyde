@@ -54,13 +54,24 @@ func TestWallpaperSource_MissingFile(t *testing.T) {
 	assert.NotNil(t, img)
 }
 
-// renderWallpaper paints the wallpaper, not just a flat colour fill.
+// RenderWallpaper paints the wallpaper, not just a flat colour fill.
 func TestRenderWallpaper_NotBlank(t *testing.T) {
 	_ = NewEmbeddedDesktop(test.NewApp(), wmTest.NewAppProvider())
 
-	img := renderWallpaper(160, 100)
+	img := RenderWallpaper(160, 100)
 	assert.NotNil(t, img)
 	assert.False(t, isUniformImage(img), "wallpaper should be rasterised, not a flat fill")
+}
+
+// A vector wallpaper is painted with a pixel for each one of the screen.
+func TestRasteriseWallpaper_ScreenSize(t *testing.T) {
+	a := test.NewApp()
+	desk := NewEmbeddedDesktop(a, wmTest.NewAppProvider())
+	a.Preferences().SetString("currentTheme", themeNameSystem)
+
+	img := BundledBackground("").Load(theme.DefaultTheme(), theme.VariantDark).(*canvas.Image)
+	primary := desk.Screens().Primary()
+	assert.Equal(t, image.Pt(primary.Width, primary.Height), rasteriseWallpaper(img).Bounds().Size())
 }
 
 // A theme change replaces the wallpaper but keeps the module overlays showing,

@@ -447,7 +447,7 @@ func (l *desktop) synthesizeDeskFace(sw *screenWindow, old, id int) image.Image 
 	}
 
 	b := wins.Bounds()
-	face := renderWallpaper(b.Dx(), b.Dy())
+	face := RenderWallpaper(b.Dx(), b.Dy())
 	if face == nil {
 		face = image.NewRGBA(b)
 	}

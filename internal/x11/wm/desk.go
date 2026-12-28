@@ -6,13 +6,13 @@ package wm // import "fyshos.com/tyde/internal/x11/wm"
 import (
 	"errors"
 	"image"
-	"image/color"
-	"image/draw"
 	"math"
 	"os"
 	"os/exec"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/BurntSushi/xgb"
@@ -27,11 +27,9 @@ import (
 	"github.com/BurntSushi/xgbutil/xevent"
 	"github.com/BurntSushi/xgbutil/xgraphics"
 	"github.com/BurntSushi/xgbutil/xprop"
-	"github.com/nfnt/resize"
 
 	"fyne.io/fyne/v2"
 	deskDriver "fyne.io/fyne/v2/driver/desktop"
-	"fyne.io/fyne/v2/driver/software"
 	"fyne.io/fyne/v2/widget"
 
 	"fyshos.com/tyde"
@@ -68,7 +66,9 @@ type x11WM struct {
 	transientMap   map[xproto.Window][]xproto.Window
 	saverScreens   map[xproto.Window]string
 	oldRoot        *xgraphics.Image
-	desk           int // current virtual desktop, mirrored to _NET_CURRENT_DESKTOP
+	rootLock       sync.Mutex  // held while the root window background is replaced
+	rootQueued     atomic.Bool // a drawing of the root window background is waiting to start
+	desk           int         // current virtual desktop, mirrored to _NET_CURRENT_DESKTOP
 }
 
 type moveResizeType uint32
@@ -1249,89 +1249,42 @@ func (x *x11WM) unbindShortcuts(win xproto.Window) {
 	}
 }
 
-func (x *x11WM) updatedBackgroundImage(w, h int) image.Image {
-	settings := tyde.Instance().Settings()
-	path := settings.Background()
-	if !ui.IsBundledBackground(path) {
-		file, err := os.Open(path)
-		if err != nil {
-			fyne.LogError("Failed to open background image", err)
-		} else {
-			img, _, err := image.Decode(file)
-			if err != nil {
-				fyne.LogError("Failed to read background image", err)
-			} else {
-				_ = file.Close()
-				return fitBackgroundImage(img, w, h, settings.BackgroundFill(),
-					ui.ParseHexColor(settings.BackgroundColor()))
-			}
-		}
-	}
-
-	set := fyne.CurrentApp().Settings()
-	b := ui.BundledBackground(path)
-	c := software.NewCanvas()
-	c.SetContent(b.Load(set.Theme(), set.ThemeVariant()))
-	c.SetScale(1.0)
-	c.Resize(fyne.NewSize(float32(w), float32(h)))
-	return c.Capture()
-}
-
-// fitBackgroundImage scales src into a w*h image according to the chosen fill
-// mode, painting any uncovered area with the given background colour.
-//   - "Fit" preserves aspect ratio and fits the whole image inside the screen.
-//   - "Fill" preserves aspect ratio and covers the screen, cropping overflow.
-//   - "Stretch" (default) scales to the exact screen size, ignoring aspect.
-func fitBackgroundImage(src image.Image, w, h int, fill string, bg color.NRGBA) image.Image {
-	if fill != "Fit" && fill != "Fill" {
-		return resize.Resize(uint(w), uint(h), src, resize.Lanczos3)
-	}
-
-	dst := image.NewRGBA(image.Rect(0, 0, w, h))
-	draw.Draw(dst, dst.Bounds(), image.NewUniform(bg), image.Point{}, draw.Src)
-
-	sb := src.Bounds()
-	sw, sh := sb.Dx(), sb.Dy()
-	if sw == 0 || sh == 0 {
-		return dst
-	}
-
-	// Choose the scale that fits inside (min) or covers (max) the screen.
-	scaleX := float64(w) / float64(sw)
-	scaleY := float64(h) / float64(sh)
-	scale := math.Min(scaleX, scaleY)
-	if fill == "Fill" {
-		scale = math.Max(scaleX, scaleY)
-	}
-
-	dw := uint(math.Round(float64(sw) * scale))
-	dh := uint(math.Round(float64(sh) * scale))
-	scaled := resize.Resize(dw, dh, src, resize.Lanczos3)
-
-	// Centre the scaled image; for "Fill" the overflow is cropped by the draw.
-	offset := image.Pt((w-int(dw))/2, (h-int(dh))/2)
-	draw.Draw(dst, scaled.Bounds().Add(offset), scaled, scaled.Bounds().Min, draw.Over)
-	return dst
-}
-
+// updateBackgrounds draws the wallpaper onto the root window, for the clients
+// that read it from there. Requests that arrive before the drawing starts are
+// served by that one drawing, as starting up asks for this many times over.
 func (x *x11WM) updateBackgrounds() {
+	if !x.rootQueued.CompareAndSwap(false, true) {
+		return
+	}
+
+	fyne.Do(func() {
+		x.rootQueued.Store(false)
+
+		screens := tyde.Instance().Screens().Screens()
+		faces := make([]*image.RGBA, len(screens))
+		for i, screen := range screens {
+			faces[i] = ui.RenderWallpaper(screen.Width, screen.Height)
+		}
+		go x.setRootBackground(screens, faces) // the X server is not waited on while drawing
+	})
+}
+
+// setRootBackground paints the root window with the wallpaper of each screen.
+func (x *x11WM) setRootBackground(screens []*tyde.Screen, faces []*image.RGBA) {
+	x.rootLock.Lock()
+	defer x.rootLock.Unlock()
+
 	geom, err := xproto.GetGeometry(x.x.Conn(), xproto.Drawable(x.x.RootWin())).Reply()
 	if err != nil {
 		fyne.LogError("Unable to look up root geometry", err)
 		return
 	}
 	root := xgraphics.New(x.x, image.Rect(0, 0, int(geom.Width), int(geom.Height)))
-
-	fyne.Do(func() {
-		for _, screen := range tyde.Instance().Screens().Screens() {
-			scaled := x.updatedBackgroundImage(screen.Width, screen.Height)
-			for y := screen.Y; y < screen.Y+screen.Height; y++ {
-				for x := screen.X; x < screen.X+screen.Width; x++ {
-					root.Set(x, y, scaled.At(x-screen.X, y-screen.Y))
-				}
-			}
+	for i, screen := range screens {
+		if faces[i] != nil {
+			drawRootFace(root, faces[i], image.Pt(screen.X, screen.Y))
 		}
-	})
+	}
 
 	err = root.XSurfaceSet(x.x.RootWin())
 	if err != nil {
@@ -1356,6 +1309,18 @@ func (x *x11WM) updateBackgrounds() {
 
 	// save root so we can free it later if not needed
 	x.oldRoot = root
+}
+
+// drawRootFace copies the opaque image face into root with its top left at pos.
+func drawRootFace(root *xgraphics.Image, face *image.RGBA, pos image.Point) {
+	area := face.Bounds().Add(pos.Sub(face.Bounds().Min)).Intersect(root.Bounds())
+	for y := area.Min.Y; y < area.Max.Y; y++ {
+		src := face.Pix[face.PixOffset(area.Min.X-pos.X+face.Rect.Min.X, y-pos.Y+face.Rect.Min.Y):]
+		dst := root.Pix[root.PixOffset(area.Min.X, y):]
+		for i := 0; i < area.Dx()*4; i += 4 {
+			dst[i], dst[i+1], dst[i+2], dst[i+3] = src[i+2], src[i+1], src[i], 0xff // RGBA to BGRA
+		}
+	}
 }
 
 func max(a, b int) int {

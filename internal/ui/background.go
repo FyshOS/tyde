@@ -7,7 +7,7 @@ import (
 	"image"
 	"image/color"
 	"image/draw"
-	_ "image/gif"  // register decoders so renderWallpaper can read any wallpaper
+	_ "image/gif"  // register decoders so RenderWallpaper can read any wallpaper
 	_ "image/jpeg" // ...
 	_ "image/png"  // ...
 	"io"
@@ -241,12 +241,12 @@ func IsBundledBackground(setting string) bool {
 	return setting == "" || strings.HasPrefix(setting, abstractPrefix)
 }
 
-// renderWallpaper rasterises the current wallpaper into an opaque RGBA image of
-// the given pixel size, honouring the configured background colour and fill
-// mode. It mirrors loadWallpaper's settings so a synthesised desktop face (used
-// by the cube transition and the desktop overview before a desktop has been
-// captured live).
-func renderWallpaper(w, h int) *image.RGBA {
+// RenderWallpaper returns the current wallpaper as an opaque image of the given
+// pixel size, with the configured background colour and fill mode as loadWallpaper
+// shows it. It is used for the root window and for a desktop that has not been
+// captured live, by the cube transition and the desktop overview. It returns nil
+// if there is no desktop to draw for.
+func RenderWallpaper(w, h int) *image.RGBA {
 	if w <= 0 || h <= 0 {
 		return nil
 	}
@@ -264,8 +264,12 @@ func renderWallpaper(w, h int) *image.RGBA {
 		return out
 	}
 
-	xdraw.CatmullRom.Scale(out, wallpaperRect(src.Bounds(), w, h, fill),
-		src, src.Bounds(), draw.Over, nil)
+	dst := wallpaperRect(src.Bounds(), w, h, fill)
+	if dst.Size() == src.Bounds().Size() {
+		draw.Draw(out, dst, src, src.Bounds().Min, draw.Over) // nothing to scale
+		return out
+	}
+	xdraw.CatmullRom.Scale(out, dst, src, src.Bounds(), draw.Over, nil)
 	return out
 }
 
@@ -313,10 +317,12 @@ func rasteriseWallpaper(img *canvas.Image) image.Image {
 		}
 	}
 
+	// A vector image that is not in a window is drawn at twice its size, in case
+	// the screen is a dense one, so ask for half the size at twice the scale.
 	c := software.NewCanvas()
 	c.SetContent(img)
-	c.SetScale(1.0)
-	c.Resize(fyne.NewSize(float32(w), float32(h)))
+	c.SetScale(2.0)
+	c.Resize(fyne.NewSize(float32(w)/2, float32(h)/2))
 	return c.Capture()
 }
 

@@ -273,7 +273,7 @@ func (l *desktop) deskPreviewImage(sw *screenWindow, id int) image.Image {
 	if sw.screen == nil {
 		return nil
 	}
-	preview := renderWallpaper(sw.screen.Width, sw.screen.Height)
+	preview := RenderWallpaper(sw.screen.Width, sw.screen.Height)
 	if preview == nil {
 		preview = image.NewRGBA(image.Rect(0, 0, sw.screen.Width, sw.screen.Height))
 	}
