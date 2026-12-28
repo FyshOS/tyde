@@ -294,9 +294,7 @@ func (x *x11WM) handleKeyRelease(ev xproto.KeyReleaseEvent) {
 	}
 }
 
-func (x *x11WM) handleMouseEnter(ev xproto.EnterNotifyEvent) {
-	xproto.ChangeWindowAttributes(x.x.Conn(), ev.Event, xproto.CwCursor,
-		[]uint32{uint32(x11.DefaultCursor)})
+func (x *x11WM) handleMouseEnter(_ xproto.EnterNotifyEvent) {
 	if mouseNotify, ok := tyde.Instance().(notify.MouseNotify); ok {
 		mouseNotify.MouseOutNotify()
 	}

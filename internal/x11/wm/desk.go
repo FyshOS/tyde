@@ -178,7 +178,6 @@ func NewX11WindowManager(a fyne.App) (tyde.WindowManager, error) {
 		fyne.LogError("", err)
 	}
 
-	x11.LoadCursors(conn)
 	_ = shape.Init(conn.Conn())
 	mgr.initScreensaver()
 
@@ -694,8 +693,6 @@ func (x *x11WM) runLoop() {
 			x.notifyConfigure(ev)
 		case xproto.ConfigureRequestEvent:
 			x.configureWindow(ev.Window, ev)
-		case xproto.CreateNotifyEvent:
-			x.setInitialWindowAttributes(ev.Window)
 		case xproto.DestroyNotifyEvent:
 			x.destroyWindow(ev.Window)
 		case xproto.EnterNotifyEvent:
@@ -1011,11 +1008,6 @@ func (x *x11WM) setActiveScreenFromWindow(win tyde.Window) {
 	if windowScreen != nil {
 		tyde.Instance().Screens().SetActive(windowScreen)
 	}
-}
-
-func (x *x11WM) setInitialWindowAttributes(win xproto.Window) {
-	xproto.ChangeWindowAttributes(x.x.Conn(), win, xproto.CwCursor,
-		[]uint32{uint32(x11.DefaultCursor)})
 }
 
 func (x *x11WM) setupBindings() {

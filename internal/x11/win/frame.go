@@ -737,11 +737,13 @@ func (f *frame) mouseMotion(x, y int16) {
 
 	// Buttons show the pointer; anything else (including the frame's own
 	// resize grip) gets the resize cursor for the edge under the mouse.
+	// Once the mouse has left (-1, -1) it is the default again.
 	cursor := x11.DefaultCursor
 	hov, hoverable := obj.(desktop.Hoverable)
+	left := x == -1 && y == -1
 	if cur, ok := obj.(desktop.Cursorable); ok && cur.Cursor() == desktop.PointerCursor {
-		cursor = x11.CloseCursor
-	} else if !hoverable && !f.client.Maximized() && !f.client.Fullscreened() &&
+		cursor = x11.PointerCursor
+	} else if !left && !hoverable && !f.client.Maximized() && !f.client.Fullscreened() &&
 		!windowSizeFixed(f.client.wm.X(), f.client.win) {
 		cursor = f.lookupResizeCursor(relX, relY)
 	}

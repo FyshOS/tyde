@@ -8,12 +8,14 @@ More detailed release notes can be found on the [releases page](https://github.c
 ### Added
 
 * Clipboard module that tracks copy/paste buffer across app closures
+* A Tyde mouse cursor theme, used by the desktop and by apps at the same size
 
 ### Changed
 
 
 ### Fixed
 
+* Apps lost their own mouse cursor (such as the text cursor) when the mouse entered the window
 
 
 ## 0.5.2 - 21 December 2026
