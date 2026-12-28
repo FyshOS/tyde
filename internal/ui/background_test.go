@@ -71,7 +71,13 @@ func TestRasteriseWallpaper_ScreenSize(t *testing.T) {
 
 	img := BundledBackground("").Load(theme.DefaultTheme(), theme.VariantDark).(*canvas.Image)
 	primary := desk.Screens().Primary()
-	assert.Equal(t, image.Pt(primary.Width, primary.Height), rasteriseWallpaper(img).Bounds().Size())
+	out := rasteriseWallpaper(img)
+	assert.Equal(t, image.Pt(primary.Width, primary.Height), out.Bounds().Size())
+
+	// the wallpaper reaches the corner, with no padding around it
+	inset := int(theme.Padding()) * 4
+	assert.Equal(t, out.At(inset, inset), out.At(0, 0))
+	assert.NotEqual(t, color.NRGBAModel.Convert(theme.Color(theme.ColorNameBackground)), color.NRGBAModel.Convert(out.At(0, 0)))
 }
 
 // A theme change replaces the wallpaper but keeps the module overlays showing,

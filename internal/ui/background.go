@@ -320,6 +320,7 @@ func rasteriseWallpaper(img *canvas.Image) image.Image {
 	// A vector image that is not in a window is drawn at twice its size, in case
 	// the screen is a dense one, so ask for half the size at twice the scale.
 	c := software.NewCanvas()
+	c.SetPadded(false) // the wallpaper reaches every edge
 	c.SetContent(img)
 	c.SetScale(2.0)
 	c.Resize(fyne.NewSize(float32(w)/2, float32(h)/2))
