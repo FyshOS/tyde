@@ -142,7 +142,8 @@ func TestContactSheet(t *testing.T) {
 					under := sheet.NRGBAAt(x, y)
 					mix := func(c uint32, u uint8) uint8 { return uint8(c + uint32(u)*(255-a)/255) }
 					sheet.SetNRGBA(x, y, color.NRGBA{
-						R: mix(pix>>16&0xff, under.R), G: mix(pix>>8&0xff, under.G), B: mix(pix&0xff, under.B), A: 0xff})
+						R: mix(pix>>16&0xff, under.R), G: mix(pix>>8&0xff, under.G), B: mix(pix&0xff, under.B), A: 0xff,
+					})
 				}
 			}
 		}

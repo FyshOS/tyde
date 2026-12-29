@@ -77,8 +77,10 @@ func SetCursorTheme(x *xgbutil.XUtil, theme string) {
 	_ = os.Setenv("XCURSOR_SIZE", strconv.Itoa(size))
 	setCursorResources(x, theme, size)
 
-	old := []xproto.Cursor{DefaultCursor, PointerCursor, ResizeBottomCursor, ResizeBottomLeftCursor,
-		ResizeBottomRightCursor, ResizeLeftCursor, ResizeRightCursor, ResizeTopLeftCursor, ResizeTopRightCursor}
+	old := []xproto.Cursor{
+		DefaultCursor, PointerCursor, ResizeBottomCursor, ResizeBottomLeftCursor,
+		ResizeBottomRightCursor, ResizeLeftCursor, ResizeRightCursor, ResizeTopLeftCursor, ResizeTopRightCursor,
+	}
 	l := &cursorLoader{x: x, theme: theme, size: size, format: argbFormat(x)}
 	DefaultCursor = l.load(xcursor.LeftPtr, "default", "left_ptr")
 	PointerCursor = l.load(xcursor.Hand2, "pointer", "hand2")
