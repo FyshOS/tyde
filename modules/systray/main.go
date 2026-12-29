@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -233,7 +234,13 @@ func processAlive(pid uint32) bool {
 }
 
 func (t *tray) RegisterStatusNotifierItem(service string, sender dbus.Sender) error {
-	ni := notifier.NewStatusNotifierItem(t.conn.Object(string(sender), dbus.ObjectPath(service)))
+	// service is either the object path of the item, or a bus name for an item
+	// that lives at the standard path (as Chromium and Electron apps send).
+	path := dbus.ObjectPath("/StatusNotifierItem")
+	if strings.HasPrefix(service, "/") {
+		path = dbus.ObjectPath(service)
+	}
+	ni := notifier.NewStatusNotifierItem(t.conn.Object(string(sender), path))
 
 	t.lock.Lock()
 	item, ok := t.nodes[sender]
@@ -381,20 +388,29 @@ func (t *tray) showMenu(sender string, name dbus.ObjectPath, from fyne.CanvasObj
 	pos := fyne.CurrentApp().Driver().AbsolutePositionForObject(from)
 	w := fyne.CurrentApp().Driver().(deskDriver.Driver).CreateSplashWindow()
 	t.menu = menu.NewDbusmenu(t.conn.Object(sender, name))
-	w.SetContent(t.parseMenu(0, &pos, func() {
+	content := t.parseMenu(0, &pos, func() {
 		w.Close()
-	}))
+	})
 
-	size := w.Content().MinSize()
+	size := content.MinSize()
 	if size.IsZero() { // empty menu - weird but don't crash
 		size = fyne.NewSquareSize(1)
 	}
+
+	screen := tyde.Instance().Screens().Primary()
+	screenHeight := float32(screen.Height) / screen.CanvasScale()
+	if size.Height > screenHeight { // too many items to fit, so scroll them
+		size.Height = screenHeight
+		scroll := container.NewVScroll(content)
+		scroll.SetMinSize(size)
+		content = scroll
+	}
+	w.SetContent(content)
 	w.Resize(size)
 
 	pos.X -= size.Width
-	screen := tyde.Instance().Screens().Primary()
-	if pos.Y+size.Height > float32(screen.Height)/screen.CanvasScale() {
-		pos.Y = float32(screen.Height)/screen.CanvasScale() - size.Height
+	if pos.Y+size.Height > screenHeight {
+		pos.Y = screenHeight - size.Height
 	}
 	tyde.Instance().WindowManager().ShowOverlay(w, size, pos)
 }

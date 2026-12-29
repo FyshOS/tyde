@@ -1564,17 +1564,16 @@ func configureClient(conn *xgb.Conn, ws *widgets, e xproto.ConfigureNotifyEvent)
 		localX := client.geom.X - int16(sw.screen.X)
 		localY := client.geom.Y - int16(sw.screen.Y)
 
+		// Keep requested position ready for graphics update.
+		wi.X = localX
+		wi.Y = localY
 		if screenChanged {
 			fyne.Do(func() {
-				wi.X = localX
-				wi.Y = localY
 				wi.W = totalW
 				wi.H = totalH
 				target.Refresh()
 			})
 		} else {
-			wi.X = localX
-			wi.Y = localY
 			fyne.Do(func() {
 				target.PlaceWindow(wi)
 			})
