@@ -1,15 +1,18 @@
 package fyles
 
 import (
+	"fmt"
 	"image/color"
 	"log"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
+	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/storage"
 	"fyne.io/fyne/v2/theme"
 
@@ -30,11 +33,19 @@ type fyles struct {
 
 	panels    []*lib.Panel // every panel handed out, one per screen background
 	stopWatch func()       // ends following the desktop directory
+
+	disks     *disks // nil when there is no system bus to ask
+	diskOnce  sync.Once
+	diskMu    sync.Mutex
+	diskItems []disk // the removable volumes last reported
 }
 
 func (f *fyles) Destroy() {
 	if f.stopWatch != nil {
 		f.stopWatch()
+	}
+	if f.disks != nil {
+		f.disks.close()
 	}
 }
 
@@ -53,7 +64,9 @@ func (f *fyles) ScreenAreaWidget() fyne.CanvasObject {
 		icons := lib.NewFylesPanel(f.tapped, win)
 		icons.HideParent = true
 		icons.Filter = filterHidden()
-		list := desktopListing()
+		icons.Actions = f.actions
+		f.diskOnce.Do(f.startDisks)
+		list := f.desktopListing()
 		f.icons = icons
 
 		fyne.Do(func() {
@@ -89,7 +102,7 @@ func (f *fyles) Metadata() tyde.ModuleMetadata {
 // desktopChanged lists the desktop again after its directory changed.
 // It is called on the watcher's goroutine, keeping the read off the UI thread.
 func (f *fyles) desktopChanged() {
-	list := desktopListing()
+	list := f.desktopListing()
 	if list == nil {
 		return
 	}
@@ -106,10 +119,31 @@ func desktopDir() string {
 	return filepath.Join(home, "Desktop")
 }
 
+// startDisks begins following removable volumes, blocking for the first list
+// so that the desktop opens with them in place.
+func (f *fyles) startDisks() {
+	f.disks = watchDisks(f.disksChanged)
+	if f.disks != nil {
+		f.diskItems = f.disks.list()
+	}
+}
+
+// disksChanged lists the volumes and the desktop again after udisks reported
+// a change. It is called on the watcher's goroutine.
+func (f *fyles) disksChanged() {
+	list := f.disks.list()
+	f.diskMu.Lock()
+	f.diskItems = list
+	f.diskMu.Unlock()
+
+	f.desktopChanged()
+}
+
 // desktopListing reads the desktop directory and returns the items to show,
-// the shortcuts we always offer first. Call this from a goroutine as it can be slow.
+// the shortcuts we always offer first, then any removable volumes.
+// Call this from a goroutine as it can be slow.
 // Returns nil if the directory could not be read.
-func desktopListing() []fyne.URI {
+func (f *fyles) desktopListing() []fyne.URI {
 	home, _ := os.UserHomeDir()
 	u := storage.NewFileURI(desktopDir())
 	homeDir := newCustomURI("file://"+home, "Home", theme.FolderIcon())
@@ -122,7 +156,57 @@ func desktopListing() []fyne.URI {
 		return nil
 	}
 
-	return append([]fyne.URI{homeDir, trash, settings}, list...)
+	items := []fyne.URI{homeDir, trash, settings}
+	f.diskMu.Lock()
+	for _, d := range f.diskItems {
+		items = append(items, d.uri())
+	}
+	f.diskMu.Unlock()
+
+	return append(items, list...)
+}
+
+// actions returns what the context menu of a desktop item offers beyond
+// opening it, which is nothing unless it is a removable volume.
+func (f *fyles) actions(u fyne.URI) []*fyne.MenuItem {
+	d, ok := u.(*diskURI)
+	if !ok {
+		return nil
+	}
+
+	return []*fyne.MenuItem{fyne.NewMenuItem("Eject", func() {
+		go func() {
+			if err := f.disks.eject(d.disk); err != nil {
+				diskError(fmt.Errorf("could not eject %s: %w", d.Name(), err))
+			}
+		}()
+	})}
+}
+
+// openDisk shows the content of a volume, mounting it first if needed.
+func (f *fyles) openDisk(d *diskURI) {
+	if d.mount != "" {
+		f.open(d.URI)
+		return
+	}
+
+	go func() {
+		mount, err := f.disks.mountDisk(d.disk)
+		if err != nil {
+			diskError(fmt.Errorf("could not mount %s: %w", d.Name(), err))
+			return
+		}
+		fyne.Do(func() {
+			f.open(storage.NewFileURI(mount))
+		})
+	}()
+}
+
+func diskError(err error) {
+	fyne.LogError("Disk failure", err)
+	fyne.Do(func() {
+		dialog.ShowError(err, tyde.Instance().Root())
+	})
 }
 
 func (f *fyles) tapped(u fyne.URI) {
@@ -135,6 +219,15 @@ func (f *fyles) tapped(u fyne.URI) {
 		tyde.Instance().ShowSettings("")
 		return
 	}
+	if d, ok := u.(*diskURI); ok {
+		f.openDisk(d)
+		return
+	}
+	f.open(u)
+}
+
+// open shows a folder in the file manager, or a file in its default app.
+func (f *fyles) open(u fyne.URI) {
 	p, err := execabs.LookPath("fyles")
 	if p != "" && err == nil {
 		if ok, _ := storage.CanList(u); ok {

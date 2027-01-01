@@ -23,8 +23,8 @@ github.com/FyshOS/dryvers v0.0.0-20260822220245-fe9aeb6f880e h1:IWJnpWxDvmIfRntb
 github.com/FyshOS/dryvers v0.0.0-20260822220245-fe9aeb6f880e/go.mod h1:mBhkO+pDidzkggexaxk+49sfbWql9sePaNNUeQtspmw=
 github.com/FyshOS/fancyfs v0.0.3-0.20261211215309-5f188a682ffa h1:eyl7k8fkOTgtWn4yfA2EtgieZqabp5fm9DF3uq461mA=
 github.com/FyshOS/fancyfs v0.0.3-0.20261211215309-5f188a682ffa/go.mod h1:IrpvZsUAwZgqevXUGuBSGh8Hl+yO9l6UhfoVlov10ts=
-github.com/FyshOS/fyles v0.2.1-0.20261228181653-eaf6d029102b h1:qlJ7jrmcc6qWJ8nrpktldjwhJFkJmD++EYqG1Ij1pJ8=
-github.com/FyshOS/fyles v0.2.1-0.20261228181653-eaf6d029102b/go.mod h1:z+nzfKFNz+Vg247j+oCGXpt3Us3T2n4YBbgbu9LtSzI=
+github.com/FyshOS/fyles v0.2.1-0.20270101181935-cd483ebd0d6a h1:GgMh/EzLKUtQGarD/zls5zNHDvVQAZeHuqErptznkck=
+github.com/FyshOS/fyles v0.2.1-0.20270101181935-cd483ebd0d6a/go.mod h1:z+nzfKFNz+Vg247j+oCGXpt3Us3T2n4YBbgbu9LtSzI=
 github.com/FyshOS/fyqr v0.0.0-20260624214941-a4d5d5c1e9e1 h1:Yl7L3Q2g3XlEmlzsS4JCZ3/9NundvXtVLHnXiRmzzsY=
 github.com/FyshOS/fyqr v0.0.0-20260624214941-a4d5d5c1e9e1/go.mod h1:hFyul2zT1VOgINBEBeRVkXeoCBWo5dWU4poPihDniVU=
 github.com/FyshOS/networks v0.0.0-20261002162256-6ee1ef27dcda h1:nTB8R9Vmj2wq/XhR1X9GHHN73tj9FCi1Y085oh8ThAI=

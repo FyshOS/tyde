@@ -11,7 +11,7 @@ require (
 	github.com/FyshOS/appie v0.1.1
 	github.com/FyshOS/backgrounds v0.1.1-0.20260808235716-a384bdf00565
 	github.com/FyshOS/fancyfs v0.0.3-0.20261211215309-5f188a682ffa // indirect
-	github.com/FyshOS/fyles v0.2.1-0.20261228181653-eaf6d029102b
+	github.com/FyshOS/fyles v0.2.1-0.20270101181935-cd483ebd0d6a
 	github.com/FyshOS/saver v0.1.3-0.20261213184847-e026db5067c7
 	github.com/Knetic/govaluate v3.0.0+incompatible
 	github.com/disintegration/imaging v1.6.2
@@ -23,7 +23,7 @@ require (
 	github.com/jackmordaunt/icns v1.0.1-0.20200413110149-9e181b441ab2 // indirect
 	github.com/jeandeaual/go-locale v0.0.0-20250612000132-0ef82f21eade // indirect
 	github.com/mafik/pulseaudio v0.0.0-20200511091429-8449222912dd
-	github.com/nfnt/resize v0.0.0-20180221191011-83c6a9932646
+	github.com/nfnt/resize v0.0.0-20180221191011-83c6a9932646 // indirect
 	github.com/nicksnyder/go-i18n/v2 v2.5.1 // indirect
 	github.com/rymdport/portal v0.4.2 // indirect
 	github.com/stretchr/testify v1.11.1
